@@ -1,0 +1,1755 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spiro Auswertung</title>
+<style>
+:root{
+  --bg:#f4f6f8; --panel:#ffffff; --panel2:#eef1f5; --line:#d2d9e2;
+  --txt:#16202b; --txt2:#5b6b7c; --accent:#0b6fa4; --accent2:#0f8a6a;
+  --warn:#b4531a; --bad:#b32d2d; --ok:#17794a;
+  --vt1:#c98a00; --vt2:#b32d2d;
+  --c1:#0b6fa4; --c2:#b32d2d; --c3:#17794a; --c4:#8a4fbd; --c5:#b4531a; --c6:#0f8a8a;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161c; --panel:#1a222b; --panel2:#222c37; --line:#33414f;
+    --txt:#e7edf3; --txt2:#9fb0c0; --accent:#4aa8dd; --accent2:#3fc39c;
+    --warn:#e0944f; --bad:#f0736d; --ok:#4cc38a;
+    --vt1:#e5b23c; --vt2:#f0736d;
+    --c1:#4aa8dd; --c2:#f0736d; --c3:#4cc38a; --c4:#b48ae8; --c5:#e0944f; --c6:#49c5c5;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161c; --panel:#1a222b; --panel2:#222c37; --line:#33414f;
+  --txt:#e7edf3; --txt2:#9fb0c0; --accent:#4aa8dd; --accent2:#3fc39c;
+  --warn:#e0944f; --bad:#f0736d; --ok:#4cc38a;
+  --vt1:#e5b23c; --vt2:#f0736d;
+  --c1:#4aa8dd; --c2:#f0736d; --c3:#4cc38a; --c4:#b48ae8; --c5:#e0944f; --c6:#49c5c5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--txt);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+header{
+  position:sticky; top:0; z-index:40; background:var(--panel);
+  border-bottom:1px solid var(--line); padding:8px 16px 0;
+}
+.hrow{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.brand{font-weight:650; letter-spacing:.2px; margin-right:auto}
+.brand small{display:block; font-weight:400; color:var(--txt2); font-size:11px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block;margin-right:6px;vertical-align:1px}
+.dot.on{background:var(--ok)}
+nav{display:flex; gap:2px; overflow-x:auto; margin-top:8px; scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{
+  background:none;border:0;border-bottom:2px solid transparent;color:var(--txt2);
+  padding:9px 14px; font:inherit; font-weight:550; cursor:pointer; white-space:nowrap;
+}
+nav button[aria-selected="true"]{color:var(--accent); border-bottom-color:var(--accent)}
+main{padding:16px; max-width:1500px; margin:0 auto}
+.panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px}
+.panel h2{margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.7px; color:var(--txt2)}
+.panel h3{margin:14px 0 8px; font-size:14px}
+.grid{display:grid; gap:10px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+label.f{display:block; font-size:12px; color:var(--txt2); margin-bottom:3px}
+input,select,textarea,button{font:inherit; color:var(--txt)}
+input[type=text],input[type=number],input[type=date],select,textarea{
+  width:100%; padding:9px 10px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:8px; min-height:42px;
+}
+textarea{min-height:70px; resize:vertical}
+.btn{
+  background:var(--accent); color:#fff; border:0; border-radius:8px; padding:11px 16px;
+  font-weight:600; cursor:pointer; min-height:44px;
+}
+.btn.sec{background:var(--panel2); color:var(--txt); border:1px solid var(--line)}
+.btn.danger{background:var(--bad)}
+.btn.go{background:var(--ok)}
+.btn:disabled{opacity:.45; cursor:default}
+.btnrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.tiles{display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+.tile{background:var(--panel2); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px}
+.tile .k{font-size:11px; color:var(--txt2); text-transform:uppercase; letter-spacing:.5px}
+.tile .v{font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.15}
+.tile .u{font-size:11px; color:var(--txt2)}
+.tile.big .v{font-size:38px}
+table{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:13px}
+th,td{text-align:right; padding:5px 7px; border-bottom:1px solid var(--line); white-space:nowrap}
+th{color:var(--txt2); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.4px; position:sticky; top:0; background:var(--panel)}
+td.l,th.l{text-align:left}
+.scroll{overflow:auto; max-height:60vh; border:1px solid var(--line); border-radius:8px}
+.chartbox{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px 8px 4px; margin-bottom:12px}
+.chartbox h4{margin:0 0 2px 8px; font-size:13px; font-weight:600}
+svg.ch{display:block; width:100%; height:auto; touch-action:pan-y}
+.legend{display:flex; gap:12px; flex-wrap:wrap; padding:2px 8px 6px; font-size:12px; color:var(--txt2)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.bar{height:12px; background:var(--panel2); border:1px solid var(--line); border-radius:6px; overflow:hidden}
+.bar>div{height:100%; background:var(--accent); width:0%; transition:width .4s linear}
+.muted{color:var(--txt2); font-size:13px}
+.hint{background:var(--panel2); border-left:3px solid var(--accent); padding:9px 12px; border-radius:0 8px 8px 0; font-size:13px; margin:10px 0}
+.hint.warn{border-left-color:var(--warn)}
+.pill{display:inline-block; padding:2px 8px; border-radius:99px; background:var(--panel2); border:1px solid var(--line); font-size:12px; color:var(--txt2)}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+.flexrow{display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap}
+.flexrow>div{flex:1 1 130px}
+[hidden]{display:none !important}
+.srow{display:flex;gap:10px;align-items:center}
+.srow input[type=range]{flex:1}
+details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4px 0}
+@media (max-width:640px){ main{padding:10px} .panel{padding:12px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">Spiro Auswertung
+      <small>Spiroergometrie &middot; <span id="devInfo">kein Gerät</span></small>
+    </div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">getrennt</span></span>
+    <button class="btn sec" id="themeBtn" title="Hell / Dunkel">◐</button>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-tab="proband" aria-selected="true">Proband</button>
+    <button role="tab" data-tab="messung" aria-selected="false">Messung</button>
+    <button role="tab" data-tab="grafiken" aria-selected="false">Grafiken</button>
+    <button role="tab" data-tab="schwellen" aria-selected="false">Schwellen</button>
+    <button role="tab" data-tab="ergebnis" aria-selected="false">Ergebnisse</button>
+    <button role="tab" data-tab="daten" aria-selected="false">Daten</button>
+    <button role="tab" data-tab="info" aria-selected="false">Info</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ PROBAND ============ -->
+<section id="tab-proband">
+  <div class="panel">
+    <h2>Probandendaten</h2>
+    <div class="grid g2">
+      <div><label class="f" for="p_name">Name</label><input type="text" id="p_name" autocomplete="off"></div>
+      <div><label class="f" for="p_vname">Vorname</label><input type="text" id="p_vname" autocomplete="off"></div>
+      <div><label class="f" for="p_geb">Geburtsdatum</label><input type="date" id="p_geb"></div>
+      <div><label class="f" for="p_datum">Untersuchungsdatum</label><input type="date" id="p_datum"></div>
+      <div><label class="f" for="p_sex">Geschlecht</label><select id="p_sex"><option value="m">männlich</option><option value="w">weiblich</option></select></div>
+      <div><label class="f" for="p_gr">Größe (cm)</label><input type="number" id="p_gr" step="0.5" inputmode="decimal"></div>
+      <div><label class="f" for="p_kg">Gewicht (kg)</label><input type="number" id="p_kg" step="0.1" inputmode="decimal"></div>
+      <div><label class="f" for="p_fev1">FEV1 gemessen (L/s)</label><input type="number" id="p_fev1" step="0.01" inputmode="decimal" placeholder="leer = Normwert"></div>
+    </div>
+    <div class="tiles" style="margin-top:12px">
+      <div class="tile"><div class="k">Alter</div><div class="v" id="o_alter">–</div><div class="u">Jahre</div></div>
+      <div class="tile"><div class="k">BMI</div><div class="v" id="o_bmi">–</div><div class="u">kg/m²</div></div>
+      <div class="tile"><div class="k">FEV1 Basis</div><div class="v" id="o_fev1">–</div><div class="u" id="o_fev1q">L/s</div></div>
+      <div class="tile"><div class="k">VEmax (FEV1×F)</div><div class="v" id="o_vemax">–</div><div class="u">l/min</div></div>
+    </div>
+    <div class="flexrow" style="margin-top:12px">
+      <div>
+        <label class="f" for="s_brfactor">Atemreserve: Faktor auf FEV1</label>
+        <select id="s_brfactor"><option value="40">× 40 (Standard)</option><option value="30">× 30</option></select>
+      </div>
+      <div>
+        <label class="f" for="s_fev1src">Atemreserve: FEV1-Quelle</label>
+        <select id="s_fev1src">
+          <option value="mess">gemessen (Eingabe oben)</option>
+          <option value="geraet">gemessen vom Gerät (EVC1smax)</option>
+          <option value="norm">Normwert (Formel)</option>
+        </select>
+      </div>
+      <div>
+        <label class="f" for="s_vo2max">VO2max als</label>
+        <select id="s_vo2max">
+          <option value="m30">30-s-Mittel (VO2kg30s)</option>
+          <option value="peak">Momentanwert (wie Excel)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Normwerte</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="normTab">
+        <thead><tr><th class="l">Parameter</th><th>SHIP</th><th>FRIEND</th><th class="l">Einheit</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin:10px 0 0">SHIP: Study of Health in Pomerania. FRIEND: Fitness Registry and the Importance of Exercise National Database. Formeln wie in der Excel-Mappe, Abweichungen siehe Info-Seite.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Protokoll</h2>
+    <div class="flexrow">
+      <div style="flex:2 1 260px">
+        <label class="f" for="pr_sel">Vorlage</label>
+        <select id="pr_sel"></select>
+      </div>
+      <div><label class="f" for="pr_start">Start (W)</label><input type="number" id="pr_start" inputmode="numeric"></div>
+      <div><label class="f" for="pr_dauer">Stufendauer (s)</label><input type="number" id="pr_dauer" inputmode="numeric"></div>
+      <div><label class="f" for="pr_stufe">Stufe (W)</label><input type="number" id="pr_stufe" inputmode="numeric"></div>
+      <div><label class="f" for="pr_erh">Erholung (s)</label><input type="number" id="pr_erh" inputmode="numeric"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MESSUNG ============ -->
+<section id="tab-messung" hidden>
+  <div class="panel">
+    <h2>Verbindung</h2>
+    <div class="btnrow">
+      <button class="btn" id="btnConnect">Gerät verbinden</button>
+      <button class="btn sec" id="btnDisconnect" disabled>Trennen</button>
+      <span class="muted" id="bleNote"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Testablauf</h2>
+    <div class="flexrow">
+      <div>
+        <label class="f">Aktuelle Leistung (W)</label>
+        <input type="number" id="m_watt" inputmode="numeric" value="0">
+      </div>
+      <div>
+        <label class="f">Stufe läuft seit / Soll</label>
+        <input type="text" id="m_stufezeit" readonly value="–">
+      </div>
+      <div style="flex:2 1 220px">
+        <label class="f">Fortschritt der Stufe</label>
+        <div class="bar"><div id="m_bar"></div></div>
+      </div>
+    </div>
+    <div class="btnrow" style="margin-top:12px">
+      <button class="btn go" id="btnStart">Start</button>
+      <button class="btn" id="btnStufePlus" disabled>Stufe +</button>
+      <button class="btn sec" id="btnHalten" disabled>Stufe halten</button>
+      <button class="btn sec" id="btnErholung" disabled>Erholung</button>
+      <button class="btn danger" id="btnStop" disabled>Stop</button>
+    </div>
+    <p class="muted" id="m_phase" style="margin:10px 0 0">Phase: bereit. Die Leistung wird jeder eintreffenden Messzeile zugeordnet.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Aktuelle Werte</h2>
+    <div class="tiles">
+      <div class="tile big"><div class="k">VO₂</div><div class="v" id="t_vo2rel">–</div><div class="u">ml/kg/min</div></div>
+      <div class="tile big"><div class="k">HF</div><div class="v" id="t_hf">–</div><div class="u">1/min</div></div>
+      <div class="tile"><div class="k">RER</div><div class="v" id="t_rer">–</div><div class="u">VCO₂/VO₂</div></div>
+      <div class="tile"><div class="k">VO₂ absolut</div><div class="v" id="t_vo2">–</div><div class="u">ml/min</div></div>
+      <div class="tile"><div class="k">VCO₂</div><div class="v" id="t_vco2rel">–</div><div class="u">ml/kg/min</div></div>
+      <div class="tile"><div class="k">VEmin</div><div class="v" id="t_ve">–</div><div class="u">l/min</div></div>
+      <div class="tile"><div class="k">AF</div><div class="v" id="t_bf">–</div><div class="u">1/min</div></div>
+      <div class="tile"><div class="k">AZV</div><div class="v" id="t_vt">–</div><div class="u">L</div></div>
+      <div class="tile"><div class="k">O₂-Puls</div><div class="v" id="t_o2p">–</div><div class="u">ml/HF</div></div>
+      <div class="tile"><div class="k">EQ-O₂</div><div class="v" id="t_eqo2">–</div><div class="u">VE/VO₂</div></div>
+      <div class="tile"><div class="k">EQ-CO₂</div><div class="v" id="t_eqco2">–</div><div class="u">VE/VCO₂</div></div>
+      <div class="tile"><div class="k">Atemreserve</div><div class="v" id="t_br">–</div><div class="u">%</div></div>
+      <div class="tile"><div class="k">outO₂</div><div class="v" id="t_o2out">–</div><div class="u">%</div></div>
+      <div class="tile"><div class="k">CO₂</div><div class="v" id="t_co2">–</div><div class="u">%</div></div>
+      <div class="tile"><div class="k">kcal/h</div><div class="v" id="t_kcalh">–</div><div class="u">RER-korrigiert</div></div>
+      <div class="tile"><div class="k">Messzeit</div><div class="v" id="t_zeit">–</div><div class="u">mm:ss</div></div>
+    </div>
+    <p class="muted" style="margin:10px 0 0">Zeilen: <b id="t_n">0</b> &middot; verworfen: <b id="t_bad">0</b> &middot; Batterie: <b id="t_volt">–</b> V &middot; <b id="t_hpa">–</b> hPa / <b id="t_temp">–</b> °C</p>
+  </div>
+
+  <div class="panel">
+    <h2>Eingaben zur laufenden Messung</h2>
+    <div class="flexrow">
+      <div><label class="f" for="x_rrs">RR systolisch</label><input type="number" id="x_rrs" inputmode="numeric"></div>
+      <div><label class="f" for="x_rrd">RR diastolisch</label><input type="number" id="x_rrd" inputmode="numeric"></div>
+      <div><label class="f" for="x_lac">Laktat (mmol/l)</label><input type="number" id="x_lac" step="0.1" inputmode="decimal"></div>
+      <div style="flex:2 1 200px"><label class="f" for="x_note">Bemerkung</label><input type="text" id="x_note"></div>
+      <div style="flex:0 0 auto"><button class="btn" id="btnMarker">Marker setzen</button></div>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Der Marker schreibt die Werte in die zuletzt empfangene Messzeile. Nachträgliches Ändern geht auf der Seite „Daten“.</p>
+  </div>
+
+  <div id="liveCharts"></div>
+</section>
+
+<!-- ============ GRAFIKEN ============ -->
+<section id="tab-grafiken" hidden>
+  <div class="panel">
+    <div class="flexrow">
+      <div><label class="f" for="g_smooth">Glättung (gleitendes Mittel)</label>
+        <select id="g_smooth">
+          <option value="1">aus</option><option value="3" selected>3 Werte (15 s)</option>
+          <option value="5">5 Werte (25 s)</option><option value="7">7 Werte (35 s)</option>
+        </select>
+      </div>
+      <div><label class="f" for="g_range">Bereich</label>
+        <select id="g_range"><option value="all">gesamte Aufzeichnung</option><option value="load">nur Belastung</option></select>
+      </div>
+      <div style="flex:2 1 240px"><label class="f">&nbsp;</label>
+        <div class="muted">Antippen einer Zeitkurve setzt den gewählten Schwellenmarker (siehe Seite „Schwellen“).</div>
+      </div>
+    </div>
+    <p class="muted" id="g_info" style="margin:10px 0 0"></p>
+  </div>
+  <div id="charts"></div>
+</section>
+
+<!-- ============ SCHWELLEN ============ -->
+<section id="tab-schwellen" hidden>
+  <div class="panel">
+    <h2>Ventilatorische Schwellen</h2>
+    <div class="btnrow">
+      <button class="btn" id="btnAuto">Automatisch vorschlagen</button>
+      <button class="btn sec" id="btnVtReset">Zurücksetzen</button>
+      <select id="vtTarget" style="width:auto;min-width:160px">
+        <option value="1">Antippen setzt VT1</option>
+        <option value="2">Antippen setzt VT2</option>
+      </select>
+    </div>
+    <div id="autoInfo" class="hint" hidden></div>
+    <div class="grid g2" style="margin-top:12px">
+      <div>
+        <label class="f">VT1 (aerobe Schwelle) – <span id="vt1t">–</span></label>
+        <div class="srow"><button class="btn sec" data-nudge="-1,1">−</button><input type="range" id="vt1r" min="0" max="0" value="0"><button class="btn sec" data-nudge="1,1">+</button></div>
+      </div>
+      <div>
+        <label class="f">VT2 (RCP, anaerobe Schwelle) – <span id="vt2t">–</span></label>
+        <div class="srow"><button class="btn sec" data-nudge="-1,2">−</button><input type="range" id="vt2r" min="0" max="0" value="0"><button class="btn sec" data-nudge="1,2">+</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Werte an den Schwellen</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="vtTab"><thead><tr><th class="l">Parameter</th><th>VT1</th><th>VT2</th><th>Maximum</th><th class="l">Einheit</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Trainingsbereiche</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="zoneTab"><thead><tr><th class="l">Bereich</th><th>VO₂ (ml/kg/min)</th><th>Leistung (W)</th><th>HF (1/min)</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <div id="vtCharts"></div>
+</section>
+
+<!-- ============ ERGEBNISSE ============ -->
+<section id="tab-ergebnis" hidden>
+  <div class="panel">
+    <h2>Kennwerte und Soll-Vergleich</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="resTab"><thead><tr><th class="l">Parameter</th><th>gemessen</th><th>Soll</th><th>% vom Soll</th><th class="l">Einheit</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Ausbelastungskriterien</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="critTab"><thead><tr><th class="l">Kriterium</th><th>Wert</th><th>Grenze</th><th class="l">Bewertung</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Plausibilität</h2>
+    <div id="plaus"></div>
+  </div>
+  <div class="panel">
+    <h2>Energiebereitstellung</h2>
+    <div id="energyCharts"></div>
+  </div>
+</section>
+
+<!-- ============ DATEN ============ -->
+<section id="tab-daten" hidden>
+  <div class="panel">
+    <h2>Import</h2>
+    <div class="btnrow">
+      <label class="btn sec" for="fileIn" style="display:inline-flex;align-items:center">CSV von SD-Karte laden</label>
+      <input type="file" id="fileIn" accept=".csv,.txt,text/csv,text/plain" multiple hidden>
+      <button class="btn sec" id="btnRestore">Letzte Sitzung wiederherstellen</button>
+      <button class="btn sec" id="btnUndo" disabled>Rückgängig</button>
+      <button class="btn danger" id="btnClear">Daten löschen</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Erkennt beide Formate: SD-Karte (Trennzeichen <code>;</code>, Dezimalkomma) und App/USB (Trennzeichen <code>,</code>, Dezimalpunkt). Mehrere Dateien werden hintereinander angehängt.</p>
+    <div id="importLog"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Leistung aus Protokoll rekonstruieren</h2>
+    <p class="muted">Für Messungen von der SD-Karte, in denen keine Watt-Spalte enthalten ist.</p>
+    <div class="flexrow">
+      <div><label class="f" for="r_t0">Belastungsbeginn (mm:ss)</label><input type="text" id="r_t0" placeholder="z.B. 17:00" inputmode="numeric"></div>
+      <div><label class="f" for="r_t1">Belastungsende (mm:ss)</label><input type="text" id="r_t1" placeholder="z.B. 28:30" inputmode="numeric"></div>
+      <div style="flex:0 0 auto"><label class="f">&nbsp;</label><button class="btn" id="btnRecon">Übernehmen</button></div>
+    </div>
+    <div class="btnrow" style="margin-top:10px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="r_trim" style="width:20px;height:20px;min-height:0;flex:0 0 auto">
+        Daten vor dem Belastungsbeginn verwerfen
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="r_trimEnd" style="width:20px;height:20px;min-height:0;flex:0 0 auto">
+        auch die Erholungsphase nach dem Ende verwerfen
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="r_zero" checked style="width:20px;height:20px;min-height:0;flex:0 0 auto">
+        Zeitachse auf den Beginn nullen (nur zusammen mit Verwerfen)
+      </label>
+    </div>
+    <p class="muted" id="reconInfo" style="margin:8px 0 0"></p>
+    <p class="muted">Verworfene Zeilen sind aus dieser Sitzung entfernt, die CSV-Datei auf der SD-Karte bleibt unverändert. Ohne Ruhephase entfällt die Prüfung des RER in Ruhe.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Export</h2>
+    <div class="btnrow">
+      <button class="btn" id="btnExpSD">CSV im SD-Format</button>
+      <button class="btn sec" id="btnExpFull">CSV mit allen berechneten Spalten</button>
+      <button class="btn sec" id="btnExpJson">Sitzung als JSON</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Messwerte <span class="pill" id="d_count">0 Zeilen</span></h2>
+    <p class="muted">Leistung, Blutdruck, Laktat und Bemerkung sind editierbar.</p>
+    <div class="scroll">
+      <table id="dataTab"><thead></thead><tbody></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INFO ============ -->
+<section id="tab-info" hidden>
+  <div class="panel">
+    <h2>Berechnungen</h2>
+    <table>
+      <thead><tr><th class="l">Größe</th><th class="l">Formel</th><th class="l">Einheit</th></tr></thead>
+      <tbody>
+        <tr><td class="l">RER</td><td class="l">VCO₂ / VO₂</td><td class="l">–</td></tr>
+        <tr><td class="l">AZV (Atemzugvolumen)</td><td class="l">VEmin / AF</td><td class="l">L</td></tr>
+        <tr><td class="l">O₂-Puls</td><td class="l">VO₂ / HF</td><td class="l">ml/HF</td></tr>
+        <tr><td class="l">VO₂rel</td><td class="l">VO₂ / Gewicht</td><td class="l">ml/kg/min</td></tr>
+        <tr><td class="l">EQ-O₂</td><td class="l">VEmin / VO₂(L/min)</td><td class="l">–</td></tr>
+        <tr><td class="l">EQ-CO₂</td><td class="l">VEmin / VCO₂(L/min)</td><td class="l">–</td></tr>
+        <tr><td class="l">Atemreserve</td><td class="l">100 − VEmin / (FEV1 × Faktor) × 100</td><td class="l">%</td></tr>
+        <tr><td class="l">kcal/h (einfach)</td><td class="l">VO₂(L/min) × 60 × 4,85</td><td class="l">kcal/h</td></tr>
+        <tr><td class="l">kcal/h (RER-korrigiert)</td><td class="l">VO₂(L/min) × 60 × (1,233 × RER + 3,85)</td><td class="l">kcal/h</td></tr>
+        <tr><td class="l">Anteil Fett</td><td class="l">kcal/h × (1 − RER) / 0,3</td><td class="l">kcal/h</td></tr>
+        <tr><td class="l">Anteil Kohlenhydrate</td><td class="l">kcal/h × (RER − 0,7) / 0,3</td><td class="l">kcal/h</td></tr>
+        <tr><td class="l">Testalter</td><td class="l">Alter × (VO₂max Soll/kg ÷ VO₂max Ist/kg)</td><td class="l">Jahre</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <h2>Grenzwerte und Orientierung</h2>
+    <ul class="muted">
+      <li>Atemäquivalent für O₂ im Normbereich etwa 22 bis 24; höhere Werte sprechen für unökonomische Atmung.</li>
+      <li>EQ-CO₂ über 35 gilt als auffällig.</li>
+      <li>Atemreserve unter 19 % spricht für eine ventilatorische Limitierung.</li>
+      <li>RER über 1,05 bis 1,10 unter Ausbelastung als Mitarbeitskriterium.</li>
+      <li>Neunerregel: VEmin steigt um etwa 9 l je 25 W. Aerobe Kapazität: etwa 10 ml VO₂ je Watt.</li>
+      <li>Weber-Klassen nach VO₂max: A &gt; 20, B &gt; 16, C &gt; 10, D &gt; 6, sonst E ml/kg/min.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>Abweichungen zur Excel-Mappe</h2>
+    <ul class="muted">
+      <li>Maxima werden über die gesamte Aufzeichnung gebildet, nicht über wechselnde Teilbereiche.</li>
+      <li>VO₂max standardmäßig als 30-s-Mittel, umschaltbar auf den Momentanwert.</li>
+      <li>Atemreserve wahlweise aus gemessenem FEV1 statt aus dem Normwert.</li>
+      <li>5. Perzentile des O₂-Pulses für Frauen mit negativem Vorzeichen (−10,063), wie im Kommentar der Mappe angegeben.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>Kontraindikationen</h2>
+    <ul class="muted">
+      <li>Floride systemische oder kardiale Infektion</li>
+      <li>Instabile Angina pectoris oder Myokardinfarkt</li>
+      <li>Schwere Aortenstenose</li>
+      <li>Schwere Herzinsuffizienz</li>
+      <li>Akute respiratorische Insuffizienz</li>
+      <li>Akute Thrombose der unteren Extremitäten mit oder ohne Lungenembolie</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>Abbruchkriterien</h2>
+    <p class="muted"><b>Objektiv:</b> Angina pectoris; Cyanose oder Blässe; ST-Streckensenkung über 0,2 mV oder Hebung; progrediente Arrhythmien oder Blockbilder (AV-Block II°/III°); neu aufgetretenes Vorhofflimmern; Frequenzabfall unter Belastung; fehlender RR-Anstieg oder RR-Abfall über 10 mmHg über zwei Stufen; Abfall der O₂-Aufnahme oder des O₂-Pulses trotz Laststeigerung; über 250 mmHg systolisch oder über 115 mmHg diastolisch.</p>
+    <p class="muted"><b>Subjektiv:</b> maximale Erschöpfung; Thoraxschmerz, starker Schwindel, Verwirrtheit; intolerable Dyspnoe; Abbruchwunsch des Probanden.</p>
+  </div>
+  <div class="panel">
+    <h2>Gerät</h2>
+    <p class="muted">Erwartet wird ein BLE-Gerät mit Nordic UART Service, dessen Name mit <code>SpiroVO2max</code> beginnt. Es sendet alle 5 s eine Zeile mit 26 Feldern, davor einmal je Verbindung eine Infozeile <code>#SN=…</code> und die Kopfzeile. Zeilen mit abweichender Feldzahl werden verworfen und gezählt.</p>
+    <p class="muted">Ein selbstgebautes Gerät ist kein Medizinprodukt. Die Werte hängen von Sensor, Kalibrierung und Korrektur ab.</p>
+  </div>
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+/* ======================= Konstanten ======================= */
+const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+// Spaltenreihenfolge der Firmware (csvHeaderSD), 26 Felder
+const COLS = [
+  ['t','Time','s',0],['vo2','VO2','ml/min',1],['vo2kg30','VO2kg30s','ml/kg/min',2],
+  ['vco2','VCO2','ml/min',1],['rq','RQ','',2],['ve','VEmin','l/min',2],
+  ['bf','Brate','1/min',2],['o2out','outO2%','%',2],['co2','CO2%','%',3],
+  ['bpm','BPM','1/min',0],['hpa','hPA','hPa',2],['rho','kg/m3','kg/m³',4],
+  ['tempC','*C','°C',1],['o2in','inO2%','%',2],['co2in','inCO2ppm','ppm',0],
+  ['vo2relDev','VO2rel','ml/kg/min',2],['vco2relDev','VCO2rel','ml/kg/min',2],
+  ['evc','EVC','L',2],['evcmax','EVCmax','L',2],['evc1s','EVC1s','L',2],
+  ['evc1smax','EVC1smax','L',2],['vres','VEres%','%',0],['kcal','kcal','kcal',0],
+  ['kcalh','kcal/h','kcal/h',0],['kg','kg','kg',1],['volt','Volt','V',2]
+];
+const NCOL = COLS.length;
+
+const PROTOCOLS = [
+  {n:'Patient leicht: 10W +10W / 1min', s:10,  d:60, u:10, e:360},
+  {n:'Patient fit: 20W +20W / 1min',    s:20,  d:60, u:20, e:360},
+  {n:'Anfänger: 50W +20W / 1min',       s:50,  d:60, u:20, e:180},
+  {n:'Hobby: 100W + 20W / 1min',        s:100, d:60, u:20, e:180},
+  {n:'Leistung: 100W + 30W / 1min',     s:100, d:60, u:30, e:180},
+  {n:'Profi: 100W + 40W / 1min',        s:100, d:60, u:40, e:180},
+  {n:'Schwinn IC8: 20 + 10 / 1min',     s:20,  d:60, u:10, e:180},
+  {n:'Schwinn IC8: 30 + 5 / 1min',      s:30,  d:60, u:5,  e:180}
+];
+
+/* ======================= Zustand ======================= */
+const S = {
+  samples: [],          // Messzeilen
+  bad: 0,               // verworfene Zeilen
+  sn: null, ver: null,
+  phase: 'idle',        // idle | run | hold | recovery | stopped
+  watt: 0,
+  stageStart: null,     // ms
+  stageDur: 60,
+  autoStep: false,
+  t0: null,             // ms Startzeit der Belastung
+  vt1: null, vt2: null,
+  loadFrom: null, loadTo: null,
+  pendingAuto: null      // Ereignis, das der nächsten Messzeile zugeordnet wird
+};
+
+const PAT = {
+  name:'', vname:'', geb:'', datum:'', sex:'m', gr:null, kg:null, fev1:null,
+  brFactor:40, fev1src:'mess', vo2maxMode:'m30',
+  prot:{s:100,d:60,u:20,e:180,n:'Hobby: 100W + 20W / 1min'}
+};
+
+const $ = (id)=>document.getElementById(id);
+const num = (v)=> (v===''||v===null||v===undefined||!isFinite(v)) ? null : +v;
+
+function store(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function load(k){ try{ const s=localStorage.getItem(k); return s?JSON.parse(s):null; }catch(e){ return null; } }
+
+/* ======================= Hilfsfunktionen ======================= */
+function fmt(v, d){
+  if(v===null||v===undefined||!isFinite(v)) return '–';
+  return v.toFixed(d).replace('.', ',');
+}
+function mmss(sec){
+  if(sec===null||!isFinite(sec)) return '–';
+  sec=Math.max(0,Math.round(sec));
+  const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  const p=(n)=>String(n).padStart(2,'0');
+  return h>0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+function parseMMSS(str){
+  if(!str) return null;
+  const p = String(str).split(':').map(x=>parseInt(x,10));
+  if(p.some(isNaN)) return null;
+  if(p.length===1) return p[0];
+  if(p.length===2) return p[0]*60+p[1];
+  return p[0]*3600+p[1]*60+p[2];
+}
+function maxOf(arr, f){
+  let m=null;
+  for(const s of arr){ const v=f(s); if(v!==null&&isFinite(v)&&(m===null||v>m)) m=v; }
+  return m;
+}
+function minOf(arr, f){
+  let m=null;
+  for(const s of arr){ const v=f(s); if(v!==null&&isFinite(v)&&(m===null||v<m)) m=v; }
+  return m;
+}
+
+/* ======================= Normwerte ======================= */
+function age(){
+  if(!PAT.geb || !PAT.datum) return null;
+  const a=new Date(PAT.geb), b=new Date(PAT.datum);
+  if(isNaN(a)||isNaN(b)) return null;
+  return (b-a)/(365.2425*864e5);
+}
+function bmi(){ return (PAT.kg&&PAT.gr) ? PAT.kg/Math.pow(PAT.gr/100,2) : null; }
+
+function norms(){
+  const A=age(), H=PAT.gr, W=PAT.kg, m=(PAT.sex==='m');
+  if(A===null||!H||!W) return null;
+  const vo2shipAbs = m ? 254.761-22.6925*A+17.2463*H+4.4114*W
+                       : -54.739-9.8085*A+9.9172*H+8.0557*W;
+  const vo2friendAbs = m ? -1395-23.06*A+23.15*H+9.51*W
+                         : 58-17.04*A+9.97*H+10.2*W;
+  const vo2friendRel = 79.9-0.39*A-13.7*(m?0:1)-0.2794*W;
+  return {
+    A, H, W, m,
+    fev1:  m ? -3.2019-0.02358*A+0.04746*H : -1.547-0.02401*A+0.03463*H,
+    vo2shipAbs, vo2shipRel: vo2shipAbs/W,
+    vo2friendAbs, vo2friendRel,
+    o2puls: m ? 1.475-0.0613*A+0.0621*H+0.0724*W : -1.72-0.0008*A+0.0512*H+0.0547*W,
+    o2puls5: m ? -5.679-0.0278*A+0.0768*H+0.0615*W : -10.063+0.0191*A+0.0813*H+0.0582*W,
+    hfmax: 207-0.7*A,
+    pmax: m ? -103.512-1.5576*A+2.2114*H-0.1198*W : -80.628-0.7698*A+1.4038*H+0.2873*W,
+    vemax: m ? 13.148-0.5809*A+0.4103*H+0.2887*W : -1.896-0.2959*A+0.3516*H+0.1876*W,
+    afmax: m ? 40.709-0.0741*A-0.058*H+0.0289*W : 47.645-0.0983*A-0.1087*H+0.0551*W,
+    pco2max: m ? 52.276-0.0166*A-0.0313*H-0.0139*W : 51.072-0.0166*A-0.0313*H-0.0139*W,
+    bmr: m ? 66.5+13.75*W+5.003*H-6.775*A : 655.1+9.563*W+1.85*H-4.676*A
+  };
+}
+
+// FEV1-Basis für die Atemreserve
+function fev1Base(){
+  const n = norms();
+  if(PAT.fev1src==='norm') return n ? n.fev1 : null;
+  if(PAT.fev1src==='geraet'){
+    const v = maxOf(S.samples, s=>s.evc1smax);
+    return v && v>0.5 ? v : (PAT.fev1 || (n?n.fev1:null));
+  }
+  return PAT.fev1 || (n ? n.fev1 : null);
+}
+
+/* ======================= Abgeleitete Größen ======================= */
+function derive(s){
+  const W = PAT.kg || s.kg || null;
+  const d = {};
+  d.vo2abs  = s.vo2!=null ? s.vo2/1000 : null;          // L/min
+  d.vco2abs = s.vco2!=null ? s.vco2/1000 : null;
+  d.rer  = (s.vo2 && s.vco2!=null) ? s.vco2/s.vo2 : null;
+  d.azv  = (s.ve!=null && s.bf) ? s.ve/s.bf : null;      // L
+  d.o2p  = (s.vo2!=null && s.bpm) ? s.vo2/s.bpm : null;
+  d.vo2rel  = (s.vo2!=null && W) ? s.vo2/W : null;
+  d.vco2rel = (s.vco2!=null && W) ? s.vco2/W : null;
+  d.eqo2  = (s.ve!=null && d.vo2abs)  ? s.ve/d.vo2abs  : null;
+  d.eqco2 = (s.ve!=null && d.vco2abs) ? s.ve/d.vco2abs : null;
+  const f = fev1Base();
+  d.vemaxCalc = f ? f*PAT.brFactor : null;
+  d.br = (s.ve!=null && d.vemaxCalc) ? 100 - s.ve/d.vemaxCalc*100 : null;
+  d.kcalhSimple = d.vo2abs ? d.vo2abs*60*4.85 : null;
+  d.kcalh = (d.vo2abs && d.rer) ? d.vo2abs*60*(1.233*d.rer+3.85) : null;
+  if(d.kcalh && d.rer!=null){
+    const r = Math.min(1, Math.max(0.7, d.rer));
+    d.kcalFat = d.kcalh*(1-r)/0.3;
+    d.kcalCho = d.kcalh*(r-0.7)/0.3;
+  } else { d.kcalFat=null; d.kcalCho=null; }
+  return d;
+}
+function recalcAll(){
+  for(const s of S.samples) s.d = derive(s);
+}
+
+/* ======================= Parser ======================= */
+function parseDataLine(line, sep, decimalComma){
+  const parts = line.split(sep).map(x=>x.trim());
+  if(parts.length !== NCOL && parts.length !== 10) return null;
+  const o = {watt:null, rrS:null, rrD:null, lac:null, note:'', auto:'' };
+  for(let i=0;i<parts.length && i<NCOL;i++){
+    let v = parts[i];
+    if(decimalComma) v = v.replace(/\./g,'').replace(',', '.');
+    const f = parseFloat(v);
+    o[COLS[i][0]] = isFinite(f) ? f : null;
+  }
+  if(o.t===null||o.t===undefined) return null;
+  return o;
+}
+
+function looksLikeHeader(line){
+  return /^\s*Time\s*[;,]/i.test(line) || /VO2kg30s/i.test(line);
+}
+
+function ingestLine(raw){
+  const line = raw.replace(/\r/g,'').trim();
+  if(!line) return;
+  if(line.startsWith('#')){
+    const kv = {};
+    line.slice(1).split(';').forEach(p=>{ const i=p.indexOf('='); if(i>0) kv[p.slice(0,i).trim()]=p.slice(i+1).trim(); });
+    if(kv.SN) S.sn = kv.SN;
+    if(kv.VER) S.ver = kv.VER;
+    updDevInfo();
+    return;
+  }
+  if(looksLikeHeader(line)) return;
+  const s = parseDataLine(line, ',', false);
+  if(!s){ S.bad++; updLive(); return; }
+  attachLive(s);
+}
+
+function attachLive(s){
+  // Leistung und Phase zuordnen
+  s.watt = (S.phase==='run'||S.phase==='hold') ? S.watt : (S.phase==='recovery' ? 0 : null);
+  s.phase = S.phase;
+  if(S.pendingAuto){ s.auto = S.pendingAuto; S.pendingAuto = null; }
+  s.d = derive(s);
+  S.samples.push(s);
+  if(S.samples.length % 10 === 0) autosave();
+  updLive(); renderAllLazy();
+}
+
+/* ======================= Bluetooth ======================= */
+let btDevice=null, btChar=null, rxBuf='', wakeLock=null;
+
+async function connect(){
+  if(!navigator.bluetooth){
+    note('Dieser Browser bietet kein Web Bluetooth. Chrome oder Edge verwenden, Seite über HTTPS öffnen.', true);
+    return;
+  }
+  try{
+    note('Gerät wird gesucht …');
+    btDevice = await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:'SpiroVO2max'}],
+      optionalServices:[NUS_SERVICE]
+    });
+    btDevice.addEventListener('gattserverdisconnected', onDisconnected);
+    const server = await btDevice.gatt.connect();
+    const svc = await server.getPrimaryService(NUS_SERVICE);
+    btChar = await svc.getCharacteristic(NUS_TX);
+    await btChar.startNotifications();
+    btChar.addEventListener('characteristicvaluechanged', onNotify);
+    setConn(true, btDevice.name || 'verbunden');
+    note('Verbunden. Die Kopfzeile kommt beim nächsten 5-s-Takt.');
+    requestWakeLock();
+  }catch(e){
+    note('Verbindung fehlgeschlagen: ' + (e.message||e), true);
+    setConn(false,'getrennt');
+  }
+}
+
+function onNotify(ev){
+  const txt = new TextDecoder().decode(ev.target.value);
+  rxBuf += txt;
+  let i;
+  while((i = rxBuf.indexOf('\n')) >= 0){
+    const line = rxBuf.slice(0, i);
+    rxBuf = rxBuf.slice(i+1);
+    ingestLine(line);
+  }
+  if(rxBuf.length > 4096) rxBuf = '';   // Schutz gegen Müll ohne Zeilenende
+}
+
+function onDisconnected(){
+  setConn(false,'getrennt');
+  note('Verbindung getrennt.', true);
+  btChar = null;
+}
+
+async function disconnect(){
+  try{ if(btChar) await btChar.stopNotifications(); }catch(e){}
+  try{ if(btDevice && btDevice.gatt.connected) btDevice.gatt.disconnect(); }catch(e){}
+  setConn(false,'getrennt');
+  releaseWakeLock();
+}
+
+async function requestWakeLock(){
+  try{ if('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+function releaseWakeLock(){ try{ if(wakeLock){ wakeLock.release(); wakeLock=null; } }catch(e){} }
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible' && btDevice && btDevice.gatt && btDevice.gatt.connected) requestWakeLock();
+});
+
+function setConn(on, txt){
+  $('connDot').classList.toggle('on', !!on);
+  $('connTxt').textContent = txt;
+  $('btnConnect').disabled = !!on;
+  $('btnDisconnect').disabled = !on;
+}
+function note(t, warn){
+  const el = $('bleNote');
+  el.textContent = t;
+  el.className = 'muted' + (warn ? ' warn' : '');
+}
+function updDevInfo(){
+  $('devInfo').textContent = S.sn ? ('SN ' + S.sn + (S.ver ? ' · ' + S.ver : '')) : 'kein Gerät';
+}
+
+/* ======================= Testablauf ======================= */
+function setPhase(p){
+  S.phase = p;
+  const run = (p==='run'||p==='hold');
+  $('btnStufePlus').disabled = !run;
+  $('btnHalten').disabled    = !run;
+  $('btnErholung').disabled  = !(run);
+  $('btnStop').disabled      = (p==='idle'||p==='stopped');
+  $('btnStart').disabled     = run || p==='recovery';
+  const names = {idle:'bereit', run:'Belastung', hold:'Stufe halten', recovery:'Erholung', stopped:'beendet'};
+  $('m_phase').textContent = 'Phase: ' + names[p] + (S.watt ? ' · ' + S.watt + ' W' : '');
+}
+
+function startTest(){
+  S.watt = PAT.prot.s;
+  S.stageDur = PAT.prot.d;
+  S.autoStep = true;
+  S.stageStart = Date.now();
+  S.t0 = Date.now();
+  if(S.samples.length) S.loadFrom = S.samples[S.samples.length-1].t;
+  S.pendingAuto = 'Start ' + S.watt + ' W';
+  $('m_watt').value = S.watt;
+  setPhase('run');
+}
+function stufePlus(){
+  S.watt += PAT.prot.u;
+  S.stageStart = Date.now();
+  S.pendingAuto = 'Stufe ' + S.watt + ' W';
+  $('m_watt').value = S.watt;
+  setPhase('run');
+}
+function halten(){
+  S.autoStep = !S.autoStep;
+  setPhase(S.autoStep ? 'run' : 'hold');
+  $('btnHalten').textContent = S.autoStep ? 'Stufe halten' : 'Automatik an';
+}
+function erholung(){
+  S.loadTo = S.samples.length ? S.samples[S.samples.length-1].t : null;
+  S.watt = 0; S.autoStep = false; S.stageDur = PAT.prot.e; S.stageStart = Date.now();
+  S.pendingAuto = 'Erholung';
+  $('m_watt').value = 0;
+  setPhase('recovery');
+}
+function stopTest(){
+  if(S.loadTo===null && S.samples.length) S.loadTo = S.samples[S.samples.length-1].t;
+  S.autoStep=false; S.watt=0;
+  // "Stopp" kommt nach der letzten Zeile, deshalb an diese anhängen
+  const last = S.samples[S.samples.length-1];
+  if(last) last.auto = last.auto ? last.auto + ' · Stopp' : 'Stopp';
+  S.pendingAuto = null;
+  setPhase('stopped');
+  autosave();
+  renderAll();
+}
+
+setInterval(()=>{
+  if(S.phase==='idle'||S.phase==='stopped'){ $('m_bar').style.width='0%'; $('m_stufezeit').value='–'; return; }
+  const el = (Date.now()-S.stageStart)/1000;
+  const pct = S.stageDur>0 ? Math.min(100, el/S.stageDur*100) : 0;
+  $('m_bar').style.width = pct.toFixed(1)+'%';
+  $('m_stufezeit').value = Math.round(el)+' s / '+S.stageDur+' s';
+  if(S.autoStep && S.phase==='run' && el >= S.stageDur) stufePlus();
+}, 500);
+
+/* ======================= Live-Anzeige ======================= */
+function updLive(){
+  const s = S.samples[S.samples.length-1];
+  $('t_n').textContent = S.samples.length;
+  $('t_bad').textContent = S.bad;
+  if(!s) return;
+  const d = s.d || derive(s);
+  const set=(id,v,dec)=>{ $(id).textContent = fmt(v, dec); };
+  set('t_vo2rel', d.vo2rel, 1); set('t_hf', s.bpm, 0); set('t_rer', d.rer, 2);
+  set('t_vo2', s.vo2, 0); set('t_vco2rel', d.vco2rel, 1); set('t_ve', s.ve, 1);
+  set('t_bf', s.bf, 1); set('t_vt', d.azv, 2); set('t_o2p', d.o2p, 1);
+  set('t_eqo2', d.eqo2, 1); set('t_eqco2', d.eqco2, 1); set('t_br', d.br, 0);
+  set('t_o2out', s.o2out, 2); set('t_co2', s.co2, 2); set('t_kcalh', d.kcalh, 0);
+  $('t_zeit').textContent = mmss(s.t);
+  $('t_volt').textContent = fmt(s.volt,2);
+  $('t_hpa').textContent = fmt(s.hpa,1);
+  $('t_temp').textContent = fmt(s.tempC,1);
+}
+
+function setMarker(){
+  const s = S.samples[S.samples.length-1];
+  if(!s){ alert('Noch keine Messzeile empfangen.'); return; }
+  s.rrS = num($('x_rrs').value); s.rrD = num($('x_rrd').value);
+  s.lac = num($('x_lac').value); s.note = $('x_note').value;
+  $('x_rrs').value=''; $('x_rrd').value=''; $('x_lac').value=''; $('x_note').value='';
+  renderData(); renderResults();
+}
+
+/* ======================= Diagramm-Engine (SVG) ======================= */
+// Zeitachse: auf gebräuchliche Schrittweiten einrasten (10 s … 1 h)
+const TSTEPS=[10,15,30,60,120,180,300,600,900,1200,1800,3600];
+function timeTicks(lo, hi, want){
+  if(!(isFinite(lo)&&isFinite(hi))||hi<=lo) return {lo:0,hi:60,step:60,ticks:[0,60]};
+  const raw=(hi-lo)/Math.max(2,want);
+  const step=TSTEPS.find(s=>s>=raw) || 3600;
+  // Achse endet genau an den vorhandenen Daten, sonst täuscht die leere Fläche
+  // davor vor, es seien noch verworfene Zeilen enthalten.
+  const ticks=[];
+  for(let v=Math.ceil(lo/step)*step; v<=hi+1e-6; v+=step) ticks.push(v);
+  if(!ticks.length) ticks.push(lo, hi);
+  return {lo, hi, step, ticks};
+}
+function niceTicks(lo, hi, want){
+  if(!(isFinite(lo)&&isFinite(hi))) return {lo:0,hi:1,step:1,ticks:[0,1]};
+  if(hi===lo){ hi=lo+1; }
+  const raw=(hi-lo)/Math.max(2,want);
+  const mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  const n=raw/mag;
+  const step=(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*mag;
+  const a=Math.floor(lo/step)*step, b=Math.ceil(hi/step)*step;
+  const ticks=[];
+  for(let v=a; v<=b+step*1e-6; v+=step) ticks.push(+v.toFixed(10));
+  return {lo:a, hi:b, step, ticks};
+}
+
+function chart(spec){
+  const hasR = (spec.series||[]).some(s=>s.axis==='r');
+  const W=900, H=spec.h||300, P={t:14, r:hasR?78:20, b:40, l:62};
+  const box=document.createElement('div'); box.className='chartbox';
+  const title=document.createElement('h4'); title.textContent=spec.title; box.appendChild(title);
+
+  const all=(spec.series||[]);
+  const left=all.filter(s=>s.axis!=='r'), right=all.filter(s=>s.axis==='r');
+  const xs=[], ysL=[], ysR=[];
+  all.forEach(s=>s.pts.forEach(p=>{ if(p[0]!=null&&isFinite(p[0])) xs.push(p[0]); }));
+  left.forEach(s=>s.pts.forEach(p=>{ if(p[1]!=null&&isFinite(p[1])) ysL.push(p[1]); }));
+  right.forEach(s=>s.pts.forEach(p=>{ if(p[1]!=null&&isFinite(p[1])) ysR.push(p[1]); }));
+
+  if(!xs.length){
+    const e=document.createElement('p'); e.className='muted'; e.style.padding='10px';
+    e.textContent='Keine Daten.'; box.appendChild(e); return box;
+  }
+  const xt = (spec.mode==='time')
+    ? timeTicks(Math.min(...xs), Math.max(...xs), 6)
+    : niceTicks(Math.min(...xs), Math.max(...xs), 5);
+  const lt=niceTicks(spec.lMin!=null?spec.lMin:Math.min(...ysL,0), Math.max(...ysL,1), 5);
+  const rt=right.length?niceTicks(Math.min(...ysR), Math.max(...ysR), 5):null;
+
+  const X=(v)=>P.l+(v-xt.lo)/(xt.hi-xt.lo)*(W-P.l-P.r);
+  const YL=(v)=>H-P.b-(v-lt.lo)/(lt.hi-lt.lo)*(H-P.t-P.b);
+  const YR=(v)=>H-P.b-(v-rt.lo)/(rt.hi-rt.lo)*(H-P.t-P.b);
+
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('class','ch');
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+  const mk=(n,a)=>{ const e=document.createElementNS(ns,n); for(const k in a) e.setAttribute(k,a[k]); return e; };
+  const css=getComputedStyle(document.documentElement);
+  const cLine=css.getPropertyValue('--line').trim(), cTxt=css.getPropertyValue('--txt2').trim();
+
+  // Gitter
+  xt.ticks.forEach(v=>{
+    const x=X(v); if(x<P.l-1||x>W-P.r+1) return;
+    svg.appendChild(mk('line',{x1:x,y1:P.t,x2:x,y2:H-P.b,stroke:cLine,'stroke-width':1}));
+    const t=mk('text',{x:x,y:H-P.b+18,'text-anchor':'middle','font-size':11,fill:cTxt});
+    t.textContent = spec.mode==='time' ? mmss(v) : (+v.toFixed(3)).toString().replace('.',',');
+    svg.appendChild(t);
+  });
+  lt.ticks.forEach(v=>{
+    const y=YL(v); if(y<P.t-1||y>H-P.b+1) return;
+    svg.appendChild(mk('line',{x1:P.l,y1:y,x2:W-P.r,y2:y,stroke:cLine,'stroke-width':1}));
+    const t=mk('text',{x:P.l-6,y:y+4,'text-anchor':'end','font-size':11,fill:cTxt});
+    t.textContent=(+v.toFixed(3)).toString().replace('.',','); svg.appendChild(t);
+  });
+  if(rt) rt.ticks.forEach(v=>{
+    const y=YR(v); if(y<P.t-1||y>H-P.b+1) return;
+    const t=mk('text',{x:W-P.r+6,y:y+4,'text-anchor':'start','font-size':11,fill:cTxt});
+    t.textContent=(+v.toFixed(3)).toString().replace('.',','); svg.appendChild(t);
+  });
+  // Achsenbeschriftung
+  if(spec.xLabel){ const t=mk('text',{x:(P.l+W-P.r)/2,y:H-4,'text-anchor':'middle','font-size':11,fill:cTxt}); t.textContent=spec.xLabel; svg.appendChild(t); }
+  if(spec.lLabel){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:cTxt,transform:`translate(13,${(P.t+H-P.b)/2}) rotate(-90)`}); t.textContent=spec.lLabel; svg.appendChild(t); }
+  if(spec.rLabel&&rt){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:cTxt,transform:`translate(${W-8},${(P.t+H-P.b)/2}) rotate(90)`}); t.textContent=spec.rLabel; svg.appendChild(t); }
+
+  // Marker (VT1/VT2)
+  (spec.markers||[]).forEach(m=>{
+    if(m.x==null||!isFinite(m.x)) return;
+    const x=X(m.x); if(x<P.l||x>W-P.r) return;
+    svg.appendChild(mk('line',{x1:x,y1:P.t,x2:x,y2:H-P.b,stroke:m.color,'stroke-width':2,'stroke-dasharray':'5 4'}));
+    const t=mk('text',{x:x+4,y:P.t+12,'font-size':11,fill:m.color,'font-weight':600}); t.textContent=m.label;
+    svg.appendChild(t);
+  });
+
+  // Serien
+  all.forEach(s=>{
+    const Y = (s.axis==='r') ? YR : YL;
+    if(s.type==='dot'){
+      s.pts.forEach(p=>{ if(p[0]==null||p[1]==null||!isFinite(p[1])) return;
+        svg.appendChild(mk('circle',{cx:X(p[0]),cy:Y(p[1]),r:s.r||2.4,fill:s.color,opacity:.85})); });
+    } else if(s.type==='bar'){
+      const bw = Math.max(2,(W-P.l-P.r)/Math.max(10,s.pts.length)*0.7);
+      s.pts.forEach(p=>{ if(p[0]==null||p[1]==null||!isFinite(p[1])) return;
+        const y=Y(p[1]), y0=Y(Math.max(lt.lo,0));
+        svg.appendChild(mk('rect',{x:X(p[0])-bw/2,y:Math.min(y,y0),width:bw,height:Math.abs(y0-y),fill:s.color,opacity:.7})); });
+    } else {
+      let dstr='', pen=false;
+      s.pts.forEach(p=>{
+        if(p[0]==null||p[1]==null||!isFinite(p[1])){ pen=false; return; }
+        dstr += (pen?'L':'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1) + ' ';
+        pen=true;
+      });
+      if(dstr) svg.appendChild(mk('path',{d:dstr,fill:'none',stroke:s.color,'stroke-width':s.w||2,
+        'stroke-dasharray':s.dash||'','stroke-linejoin':'round','stroke-linecap':'round'}));
+    }
+  });
+
+  // Rahmen
+  svg.appendChild(mk('line',{x1:P.l,y1:P.t,x2:P.l,y2:H-P.b,stroke:cTxt,'stroke-width':1}));
+  svg.appendChild(mk('line',{x1:P.l,y1:H-P.b,x2:W-P.r,y2:H-P.b,stroke:cTxt,'stroke-width':1}));
+
+  // Antippen -> Zeit zurückmelden
+  if(spec.onPick && spec.mode==='time'){
+    svg.style.cursor='crosshair';
+    svg.addEventListener('click',(ev)=>{
+      const r=svg.getBoundingClientRect();
+      const px=(ev.clientX-r.left)/r.width*W;
+      if(px<P.l||px>W-P.r) return;
+      spec.onPick(xt.lo+(px-P.l)/(W-P.l-P.r)*(xt.hi-xt.lo));
+    });
+  }
+
+  box.appendChild(svg);
+  const lg=document.createElement('div'); lg.className='legend';
+  all.forEach(s=>{
+    const sp=document.createElement('span');
+    sp.innerHTML = `<i style="background:${s.color}"></i>${s.name}${s.axis==='r'?' (rechts)':''}`;
+    lg.appendChild(sp);
+  });
+  box.appendChild(lg);
+  return box;
+}
+
+/* ======================= Datenreihen ======================= */
+function smooth(pts, n){
+  if(n<=1) return pts;
+  const out=[], half=Math.floor(n/2);
+  for(let i=0;i<pts.length;i++){
+    let sum=0,c=0;
+    for(let j=Math.max(0,i-half); j<=Math.min(pts.length-1,i+half); j++){
+      const v=pts[j][1]; if(v!=null&&isFinite(v)){ sum+=v; c++; }
+    }
+    out.push([pts[i][0], c?sum/c:null]);
+  }
+  return out;
+}
+function viewSamples(){
+  const r = $('g_range') ? $('g_range').value : 'all';
+  if(r==='load' && S.loadFrom!=null){
+    return S.samples.filter(s=> s.t>=S.loadFrom && (S.loadTo==null || s.t<=S.loadTo));
+  }
+  return S.samples;
+}
+function series(name, color, xf, yf, opt){
+  const n = $('g_smooth') ? +$('g_smooth').value : 1;
+  let pts = viewSamples().map(s=>[xf(s), yf(s)]);
+  if(!opt || opt.sm!==false) pts = smooth(pts, n);
+  if(opt && opt.sortX) pts.sort((a,b)=>a[0]-b[0]);
+  return Object.assign({name, color, pts}, opt||{});
+}
+function c(n){ return getComputedStyle(document.documentElement).getPropertyValue('--c'+n).trim(); }
+function vtMarkers(){
+  const out=[];
+  const css=getComputedStyle(document.documentElement);
+  if(S.vt1!=null && S.samples[S.vt1]) out.push({x:S.samples[S.vt1].t, label:'VT1', color:css.getPropertyValue('--vt1').trim()});
+  if(S.vt2!=null && S.samples[S.vt2]) out.push({x:S.samples[S.vt2].t, label:'VT2', color:css.getPropertyValue('--vt2').trim()});
+  return out;
+}
+const T = s=>s.t;
+
+/* ======================= Diagramme rendern ======================= */
+function pick(t){
+  // nächstgelegenen Index suchen
+  let best=null, bd=1e18;
+  S.samples.forEach((s,i)=>{ const d=Math.abs(s.t-t); if(d<bd){bd=d;best=i;} });
+  if(best===null) return;
+  const tgt = $('vtTarget') ? $('vtTarget').value : '1';
+  if(tgt==='1') S.vt1=best; else S.vt2=best;
+  syncVtUI(); renderAll();
+}
+
+function renderCharts(){
+  const host=$('charts'); host.innerHTML='';
+  const v=viewSamples();
+  $('g_info').textContent = v.length
+    ? `Dargestellt: ${v.length} von ${S.samples.length} Zeilen, ${mmss(v[0].t)} bis ${mmss(v[v.length-1].t)}.`
+    : '';
+  if(!S.samples.length){ host.innerHTML='<div class="panel"><p class="muted">Noch keine Daten. Gerät verbinden oder CSV von der SD-Karte laden.</p></div>'; return; }
+  const M=vtMarkers();
+  const add=(spec)=>host.appendChild(chart(Object.assign({markers:M, onPick:pick}, spec)));
+
+  add({title:'Übersicht Spiroergometrie', mode:'time', xLabel:'Zeit', lLabel:'ml/kg/min · l/min', rLabel:'HF (1/min)',
+    series:[
+      series('VO₂ rel', c(1), T, s=>s.d.vo2rel),
+      series('VCO₂ rel', c(2), T, s=>s.d.vco2rel),
+      series('VEmin', c(3), T, s=>s.ve),
+      series('HF', c(5), T, s=>s.bpm, {axis:'r'})
+    ]});
+
+  add({title:'Wassermann 1: VEmin, Leistung, Laktat über Zeit', mode:'time', xLabel:'Zeit', lLabel:'VEmin (l/min)', rLabel:'W · mmol/l',
+    series:[
+      series('VEmin', c(1), T, s=>s.ve),
+      series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false}),
+      series('Laktat', c(2), T, s=>s.lac, {axis:'r', type:'dot', r:4, sm:false})
+    ]});
+
+  add({title:'Wassermann 2: O₂-Puls und HF über Zeit', mode:'time', xLabel:'Zeit', lLabel:'O₂-Puls (ml/HF)', rLabel:'HF (1/min)',
+    series:[ series('O₂-Puls', c(1), T, s=>s.d.o2p), series('HF', c(2), T, s=>s.bpm, {axis:'r'}) ]});
+
+  add({title:'Wassermann 3: VO₂ und VCO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'L/min', rLabel:'Leistung (W)',
+    series:[
+      series('VO₂', c(1), T, s=>s.d.vo2abs),
+      series('VCO₂', c(2), T, s=>s.d.vco2abs),
+      series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false})
+    ]});
+
+  add({title:'Wassermann 4: VEmin über VCO₂', mode:'num', xLabel:'VCO₂ (L/min)', lLabel:'VEmin (l/min)', markers:[],
+    series:[ series('VEmin', c(1), s=>s.d.vco2abs, s=>s.ve, {type:'dot', r:2.6}) ]});
+
+  add({title:'Wassermann 5: VCO₂ und HF über VO₂ (V-Slope)', mode:'num', xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)', rLabel:'HF (1/min)', markers:[],
+    series:[
+      series('VCO₂', c(1), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.6}),
+      series('HF', c(2), s=>s.d.vo2abs, s=>s.bpm, {axis:'r', type:'dot', r:2.2})
+    ]});
+
+  add({title:'Wassermann 6: EQ-O₂ und EQ-CO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'Atemäquivalent',
+    series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', c(2), T, s=>s.d.eqco2) ]});
+
+  add({title:'Wassermann 7: Atemzugvolumen über VEmin', mode:'num', xLabel:'VEmin (l/min)', lLabel:'AZV (L)', markers:[],
+    series:[ series('AZV', c(1), s=>s.ve, s=>s.d.azv, {type:'dot', r:2.6}) ]});
+
+  add({title:'Wassermann 8: RER und Atemreserve über Zeit', mode:'time', xLabel:'Zeit', lLabel:'RER', rLabel:'Atemreserve (%)',
+    series:[ series('RER', c(1), T, s=>s.d.rer), series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r'}) ]});
+
+  add({title:'Wassermann 9: O₂ und CO₂ in der Ausatemluft', mode:'time', xLabel:'Zeit', lLabel:'outO₂ (%)', rLabel:'CO₂ (%)',
+    series:[ series('outO₂', c(1), T, s=>s.o2out), series('CO₂', c(2), T, s=>s.co2, {axis:'r'}) ]});
+}
+
+function renderLiveCharts(){
+  const host=$('liveCharts'); host.innerHTML='';
+  if(S.samples.length<2) return;
+  const M=vtMarkers();
+  host.appendChild(chart({title:'VO₂ / VCO₂ / Leistung', mode:'time', h:220, xLabel:'Zeit', lLabel:'ml/kg/min', rLabel:'W', markers:M,
+    series:[ series('VO₂ rel', c(1), T, s=>s.d.vo2rel), series('VCO₂ rel', c(2), T, s=>s.d.vco2rel),
+             series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false}) ]}));
+  host.appendChild(chart({title:'VEmin, HF und RER', mode:'time', h:220, xLabel:'Zeit', lLabel:'l/min · 1/min', rLabel:'RER', markers:M,
+    series:[ series('VEmin', c(3), T, s=>s.ve), series('HF', c(2), T, s=>s.bpm),
+             series('RER', c(4), T, s=>s.d.rer, {axis:'r'}) ]}));
+}
+
+function renderVtCharts(){
+  const host=$('vtCharts'); host.innerHTML='';
+  if(S.samples.length<3) return;
+  const M=vtMarkers();
+  host.appendChild(chart({title:'EQ-O₂ und EQ-CO₂ (Minima markieren die Schwellen)', mode:'time', h:280,
+    xLabel:'Zeit', lLabel:'Atemäquivalent', markers:M, onPick:pick,
+    series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', c(2), T, s=>s.d.eqco2) ]}));
+  host.appendChild(chart({title:'V-Slope: VCO₂ über VO₂', mode:'num', h:280, xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)',
+    series:[ series('VCO₂', c(1), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.8}) ]}));
+}
+
+function renderEnergy(){
+  const host=$('energyCharts'); host.innerHTML='';
+  if(S.samples.length<2) return;
+  const mkE=(xf, xlab)=>chart({title:'Energiebereitstellung über '+xlab, mode:'num', h:260, xLabel:xlab, lLabel:'kcal/h',
+    series:[
+      series('gesamt', c(1), xf, s=>s.d.kcalh, {type:'dot', r:2.6}),
+      series('Fett', c(3), xf, s=>s.d.kcalFat, {type:'dot', r:2.6}),
+      series('Kohlenhydrate', c(5), xf, s=>s.d.kcalCho, {type:'dot', r:2.6})
+    ]});
+  if(S.samples.some(s=>s.watt!=null)) host.appendChild(mkE(s=>s.watt, 'Leistung (W)'));
+  host.appendChild(mkE(s=>s.bpm, 'Herzfrequenz (1/min)'));
+  host.appendChild(mkE(s=>s.d.vo2rel, 'VO₂ (ml/kg/min)'));
+}
+
+/* ======================= Schwellen ======================= */
+function loadRange(){
+  let a=0, b=S.samples.length-1;
+  if(S.loadFrom!=null) a = Math.max(0, S.samples.findIndex(s=>s.t>=S.loadFrom));
+  if(S.loadTo!=null){ const i=S.samples.findIndex(s=>s.t>S.loadTo); if(i>0) b=i-1; }
+  return [a,b];
+}
+
+function vSlope(a, b){
+  // zweiteilige Regression auf VCO2 über VO2, Bruchpunkt mit kleinstem Fehler
+  const pts=[];
+  for(let i=a;i<=b;i++){ const s=S.samples[i]; if(s.d.vo2abs&&s.d.vco2abs) pts.push([s.d.vo2abs, s.d.vco2abs, i]); }
+  if(pts.length<10) return null;
+  pts.sort((p,q)=>p[0]-q[0]);
+  const fit=(arr)=>{
+    const n=arr.length; if(n<3) return 1e18;
+    let sx=0,sy=0,sxx=0,sxy=0;
+    arr.forEach(p=>{sx+=p[0];sy+=p[1];sxx+=p[0]*p[0];sxy+=p[0]*p[1];});
+    const den=n*sxx-sx*sx; if(Math.abs(den)<1e-12) return 1e18;
+    const m=(n*sxy-sx*sy)/den, q=(sy-m*sx)/n;
+    let e=0; arr.forEach(p=>{ const r=p[1]-(m*p[0]+q); e+=r*r; });
+    return e;
+  };
+  let best=null, bestE=1e18;
+  for(let k=4;k<pts.length-4;k++){
+    const e=fit(pts.slice(0,k+1))+fit(pts.slice(k));
+    if(e<bestE){ bestE=e; best=k; }
+  }
+  return best===null ? null : pts[best][2];
+}
+
+function autoThresholds(){
+  if(S.samples.length<12){ showAuto('Zu wenige Messwerte für einen Vorschlag.'); return; }
+  const [a,b]=loadRange();
+  // VT1: Minimum EQ-O2, frühestens 1 min nach Belastungsbeginn, höchstens bis RER = 1
+  const tA = S.samples[a].t + 60;
+  let rer1 = b;
+  for(let i=a;i<=b;i++){ if(S.samples[i].d.rer>=1){ rer1=i; break; } }
+  let vt1=null, m1=1e18;
+  for(let i=a;i<=Math.max(a+2,rer1);i++){
+    const s=S.samples[i]; if(s.t<tA) continue;
+    if(s.d.eqo2!=null && s.d.eqo2<m1){ m1=s.d.eqo2; vt1=i; }
+  }
+  const vs = vSlope(a,b);
+  // VT2: Minimum EQ-CO2, zwingend nach VT1
+  let vt2=null, m2=1e18;
+  for(let i=(vt1!=null?vt1+1:a);i<=b;i++){
+    const s=S.samples[i];
+    if(s.d.eqco2!=null && s.d.eqco2<m2){ m2=s.d.eqco2; vt2=i; }
+  }
+  if(vt1!=null) S.vt1=vt1;
+  if(vt2!=null) S.vt2=vt2;
+  const txt = [];
+  if(vt1!=null) txt.push(`VT1 aus dem Minimum von EQ-O₂ (${fmt(m1,1)}) bei ${mmss(S.samples[vt1].t)}.`);
+  if(vs!=null)  txt.push(`V-Slope-Bruchpunkt bei ${mmss(S.samples[vs].t)} — zum Vergleich, nicht übernommen.`);
+  if(vt2!=null) txt.push(`VT2 aus dem Minimum von EQ-CO₂ (${fmt(m2,1)}) bei ${mmss(S.samples[vt2].t)}.`);
+  // Warnungen, wenn der Vorschlag am Rand liegt oder beide zusammenfallen
+  if(vt1!=null && S.samples[vt1].t <= tA+6)
+    txt.push('Achtung: VT1 liegt am Anfang des Suchfensters, das Minimum kann davor liegen.');
+  if(vt1!=null && vt2!=null && (S.samples[vt2].t - S.samples[vt1].t) < 60)
+    txt.push('Achtung: Beide Schwellen fallen fast zusammen, das spricht gegen einen verwertbaren Vorschlag.');
+  txt.push('Bitte anhand der Kurven prüfen und bei Bedarf verschieben.');
+  showAuto(txt.join(' '));
+  syncVtUI(); renderAll();
+}
+function showAuto(t){ const e=$('autoInfo'); e.textContent=t; e.hidden=false; }
+
+function syncVtUI(){
+  const n=S.samples.length;
+  [['vt1r','vt1','vt1t'],['vt2r','vt2','vt2t']].forEach(([r,k,l])=>{
+    const el=$(r); el.max=Math.max(0,n-1);
+    if(S[k]!=null) el.value=S[k];
+    $(l).textContent = (S[k]!=null && S.samples[S[k]]) ? mmss(S.samples[S[k]].t) : 'nicht gesetzt';
+  });
+}
+
+/* ======================= Tabellen ======================= */
+function renderNorms(){
+  const tb=$('normTab').querySelector('tbody'); tb.innerHTML='';
+  const n=norms();
+  $('o_alter').textContent = fmt(age(),1);
+  $('o_bmi').textContent = fmt(bmi(),1);
+  const f=fev1Base();
+  $('o_fev1').textContent = fmt(f,2);
+  $('o_fev1q').textContent = 'L/s · ' + ({mess:'gemessen', geraet:'Gerät', norm:'Normwert'}[PAT.fev1src]);
+  $('o_vemax').textContent = fmt(f?f*PAT.brFactor:null,0);
+  if(!n){ tb.innerHTML='<tr><td class="l" colspan="4">Alter, Größe und Gewicht eingeben.</td></tr>'; return; }
+  const rows=[
+    ['FEV1', n.fev1, null, 'L/s', 2],
+    ['VO₂max absolut', n.vo2shipAbs, n.vo2friendAbs, 'ml/min', 0],
+    ['VO₂max relativ', n.vo2shipRel, n.vo2friendRel, 'ml/kg/min', 1],
+    ['O₂-Puls max', n.o2puls, null, 'ml/HF', 2],
+    ['O₂-Puls 5. Perzentile', n.o2puls5, null, 'ml/HF', 2],
+    ['HF max', n.hfmax, null, '1/min', 0],
+    ['Zielleistung', n.pmax, null, 'W', 0],
+    ['VEmax', n.vemax, null, 'l/min', 1],
+    ['AF max', n.afmax, null, '1/min', 1],
+    ['pCO₂ max (BGA)', n.pco2max, null, 'mmHg', 1],
+    ['Grundumsatz (Harris-Benedict)', n.bmr, null, 'kcal/Tag', 0]
+  ];
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="l">${r[0]}</td><td>${fmt(r[1],r[4])}</td><td>${r[2]==null?'–':fmt(r[2],r[4])}</td><td class="l">${r[3]}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function vo2maxMeasured(){
+  if(PAT.vo2maxMode==='m30'){
+    const v = maxOf(S.samples, s=>s.vo2kg30);
+    if(v) return v;
+  }
+  return maxOf(S.samples, s=>s.d.vo2rel);
+}
+
+function renderResults(){
+  const tb=$('resTab').querySelector('tbody'); tb.innerHTML='';
+  const n=norms(), A=age(), W=PAT.kg;
+  if(!S.samples.length){ tb.innerHTML='<tr><td class="l" colspan="5">Keine Messdaten.</td></tr>'; renderCrit(); renderPlaus(); return; }
+  const vo2rel = vo2maxMeasured();
+  const vo2abs = (vo2rel&&W) ? vo2rel*W : maxOf(S.samples, s=>s.vo2);
+  const rows=[
+    ['VO₂max relativ', vo2rel, n?n.vo2shipRel:null, 'ml/kg/min', 1],
+    ['VO₂max absolut', vo2abs, n?n.vo2shipAbs:null, 'ml/min', 0],
+    ['O₂-Puls max', maxOf(S.samples,s=>s.d.o2p), n?n.o2puls:null, 'ml/HF', 2],
+    ['HF max', maxOf(S.samples,s=>s.bpm), n?n.hfmax:null, '1/min', 0],
+    ['VEmin max', maxOf(S.samples,s=>s.ve), n?n.vemax:null, 'l/min', 1],
+    ['AF max', maxOf(S.samples,s=>s.bf), n?n.afmax:null, '1/min', 1],
+    ['Leistung max', maxOf(S.samples,s=>s.watt), n?n.pmax:null, 'W', 0],
+    ['RER max', maxOf(S.samples,s=>s.d.rer), null, '', 2],
+    ['Atemreserve min', minOf(S.samples,s=>s.d.br), null, '%', 0],
+    ['EQ-CO₂ max', maxOf(S.samples,s=>s.d.eqco2), null, '', 1],
+    ['EVC max (Gerät)', maxOf(S.samples,s=>s.evcmax), null, 'L', 2],
+    ['FEV1 max (Gerät)', maxOf(S.samples,s=>s.evc1smax), n?n.fev1:null, 'L/s', 2],
+    ['RR systolisch max', maxOf(S.samples,s=>s.rrS), null, 'mmHg', 0],
+    ['RR diastolisch max', maxOf(S.samples,s=>s.rrD), null, 'mmHg', 0],
+    ['Laktat max', maxOf(S.samples,s=>s.lac), null, 'mmol/l', 1],
+    ['Energieumsatz gesamt', maxOf(S.samples,s=>s.kcal), null, 'kcal', 0]
+  ];
+  rows.forEach(r=>{
+    const pct = (r[1]!=null&&r[2]) ? r[1]/r[2]*100 : null;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="l">${r[0]}</td><td>${fmt(r[1],r[4])}</td><td>${r[2]==null?'–':fmt(r[2],r[4])}</td><td>${pct==null?'–':fmt(pct,0)}</td><td class="l">${r[3]}</td>`;
+    tb.appendChild(tr);
+  });
+  // Testalter und Weber
+  if(n && A && vo2rel){
+    const ta = A*(n.vo2shipRel/vo2rel);
+    const taF = A*(n.vo2friendRel/vo2rel);
+    const weber = vo2rel>20?'A':vo2rel>16?'B':vo2rel>10?'C':vo2rel>6?'D':'E';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="l">Testalter (SHIP / FRIEND)</td><td>${fmt(ta,1)} / ${fmt(taF,1)}</td><td>${fmt(A,1)}</td><td>–</td><td class="l">Jahre</td>`;
+    tb.appendChild(tr);
+    const tr2=document.createElement('tr');
+    tr2.innerHTML=`<td class="l">Weber-Klasse</td><td>${weber}</td><td>A</td><td>–</td><td class="l">nach VO₂max</td>`;
+    tb.appendChild(tr2);
+  }
+  renderCrit(); renderPlaus(); renderZones(); renderVtTable();
+}
+
+function renderCrit(){
+  const tb=$('critTab').querySelector('tbody'); tb.innerHTML='';
+  if(!S.samples.length) return;
+  const n=norms();
+  const rerMax=maxOf(S.samples,s=>s.d.rer);
+  const hfMax=maxOf(S.samples,s=>s.bpm);
+  const lacMax=maxOf(S.samples,s=>s.lac);
+  const brMin=minOf(S.samples,s=>s.d.br);
+  const eqco2=maxOf(S.samples,s=>s.d.eqco2);
+  const rows=[
+    ['RER unter Ausbelastung', rerMax, 1.10, rerMax!=null && rerMax>1.10, 2, 'über 1,10 spricht für gute Mitarbeit'],
+    ['HF max vs. Zielherzfrequenz', hfMax, n?n.hfmax:null, (hfMax!=null&&n&&hfMax>=n.hfmax), 0, 'Zielherzfrequenz erreicht'],
+    ['Laktat max', lacMax, 7, lacMax!=null && lacMax>7, 1, 'über 7 mmol/l'],
+    ['Atemreserve min', brMin, 19, brMin!=null && brMin>=19, 0, 'unter 19 % spricht für ventilatorische Limitierung'],
+    ['EQ-CO₂ max', eqco2, 35, eqco2!=null && eqco2<=35, 1, 'über 35 gilt als auffällig']
+  ];
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    const cls = r[1]==null ? 'muted' : (r[3] ? 'ok' : 'warn');
+    const lbl = r[1]==null ? 'kein Wert' : (r[3] ? 'erfüllt' : 'nicht erfüllt');
+    tr.innerHTML=`<td class="l">${r[0]}</td><td>${fmt(r[1],r[4])}</td><td>${r[2]==null?'–':fmt(r[2],r[4])}</td><td class="l ${cls}">${lbl} <span class="muted">· ${r[5]}</span></td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderPlaus(){
+  const host=$('plaus'); host.innerHTML='';
+  if(!S.samples.length){ host.innerHTML='<p class="muted">Keine Messdaten.</p>'; return; }
+  const out=[];
+  const [a,b]=loadRange();
+  // RER in Ruhe: die letzte Minute VOR dem Belastungsbeginn, nicht der Aufzeichnungsanfang
+  const rest = a>0 ? S.samples.slice(Math.max(0, a-12), a) : [];
+  const rerRest = rest.map(s=>s.d.rer).filter(v=>v!=null&&isFinite(v)&&v>0);
+  if(rerRest.length){
+    const mr = rerRest.reduce((x,y)=>x+y,0)/rerRest.length;
+    out.push([`RER in Ruhe ${fmt(mr,2)}`, (mr>=0.7&&mr<=1.1), 'plausibel zwischen 0,70 und 1,10']);
+  } else {
+    out.push(['Ruhephase nicht auswertbar', false, 'vor dem Belastungsbeginn liegen keine verwertbaren Zeilen, der RER in Ruhe entfällt']);
+  }
+  // Neunerregel VE/Watt
+  const w0=S.samples[a], w1=S.samples[b];
+  if(w0&&w1&&w0.watt!=null&&w1.watt!=null&&w1.watt>w0.watt){
+    const dve=(maxOf(S.samples,s=>s.ve)||0)-(w0.ve||0);
+    const dw=w1.watt-w0.watt;
+    const per25=dve/dw*25;
+    out.push([`VEmin-Anstieg ${fmt(per25,1)} l je 25 W`, per25>=6, 'Neunerregel: etwa 9 l je 25 W']);
+    const dvo2=(maxOf(S.samples,s=>s.vo2)||0)-(w0.vo2||0);
+    const perW=dvo2/dw;
+    out.push([`VO₂-Anstieg ${fmt(perW,1)} ml je Watt`, perW>=8, 'Faustregel bei Gesunden: etwa 10 ml je Watt']);
+  } else {
+    out.push(['Leistungsdaten fehlen', false, 'ohne Watt-Spalte keine Prüfung von VE/Watt und VO₂/Watt möglich']);
+  }
+  // O2-Sensor
+  const o2in = maxOf(S.samples, s=>s.o2in);
+  if(o2in!=null) out.push([`inO₂ ${fmt(o2in,2)} %`, o2in>20, 'unter 20 % deutet auf einen erschöpften O₂-Sensor']);
+  const volt = minOf(S.samples, s=>s.volt);
+  if(volt!=null) out.push([`Batterie min ${fmt(volt,2)} V`, volt>3.6, 'unter 3,6 V kritisch']);
+  if(S.bad) out.push([`${S.bad} unvollständige Zeilen verworfen`, false, 'Übertragung prüfen']);
+
+  out.forEach(o=>{
+    const d=document.createElement('div');
+    d.className='hint' + (o[1]?'':' warn');
+    d.innerHTML=`<b class="${o[1]?'ok':'warn'}">${o[1]?'✓':'!'}</b> ${o[0]} <span class="muted">· ${o[2]}</span>`;
+    host.appendChild(d);
+  });
+}
+
+function renderVtTable(){
+  const tb=$('vtTab').querySelector('tbody'); tb.innerHTML='';
+  const g=(i,f)=> (i!=null && S.samples[i]) ? f(S.samples[i]) : null;
+  const rows=[
+    ['Zeit', i=>g(i,s=>s.t), null, 0, 's', true],
+    ['Leistung', i=>g(i,s=>s.watt), maxOf(S.samples,s=>s.watt), 0, 'W'],
+    ['VEmin', i=>g(i,s=>s.ve), maxOf(S.samples,s=>s.ve), 2, 'l/min'],
+    ['O₂-Puls', i=>g(i,s=>s.d.o2p), maxOf(S.samples,s=>s.d.o2p), 2, 'ml/HF'],
+    ['HF', i=>g(i,s=>s.bpm), maxOf(S.samples,s=>s.bpm), 0, '1/min'],
+    ['VO₂', i=>g(i,s=>s.vo2), maxOf(S.samples,s=>s.vo2), 1, 'ml/min'],
+    ['VO₂ rel', i=>g(i,s=>s.d.vo2rel), vo2maxMeasured(), 2, 'ml/kg/min'],
+    ['VCO₂', i=>g(i,s=>s.vco2), maxOf(S.samples,s=>s.vco2), 1, 'ml/min'],
+    ['EQ-O₂', i=>g(i,s=>s.d.eqo2), maxOf(S.samples,s=>s.d.eqo2), 2, ''],
+    ['EQ-CO₂', i=>g(i,s=>s.d.eqco2), maxOf(S.samples,s=>s.d.eqco2), 2, ''],
+    ['RER', i=>g(i,s=>s.d.rer), maxOf(S.samples,s=>s.d.rer), 2, ''],
+    ['outO₂', i=>g(i,s=>s.o2out), null, 2, '%'],
+    ['CO₂', i=>g(i,s=>s.co2), null, 3, '%'],
+    ['Laktat', i=>g(i,s=>s.lac), maxOf(S.samples,s=>s.lac), 1, 'mmol/l']
+  ];
+  rows.forEach(r=>{
+    const v1=r[1](S.vt1), v2=r[1](S.vt2);
+    const f=(v)=> r[5] ? mmss(v) : fmt(v, r[3]);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="l">${r[0]}</td><td>${f(v1)}</td><td>${f(v2)}</td><td>${r[2]==null?'–':f(r[2])}</td><td class="l">${r[4]}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderZones(){
+  const tb=$('zoneTab').querySelector('tbody'); tb.innerHTML='';
+  const s1=S.vt1!=null?S.samples[S.vt1]:null, s2=S.vt2!=null?S.samples[S.vt2]:null;
+  if(!s1&&!s2){ tb.innerHTML='<tr><td class="l" colspan="4">Schwellen noch nicht gesetzt.</td></tr>'; return; }
+  const vo2max=vo2maxMeasured(), wmax=maxOf(S.samples,s=>s.watt), hfmax=maxOf(S.samples,s=>s.bpm);
+  const rows=[
+    ['aerobe Zone (unter VT1)', s1?s1.d.vo2rel*0.95:null, s1&&s1.watt!=null?s1.watt*0.95:null, s1?s1.bpm*0.95:null],
+    ['aerobe Schwelle (VT1)',   s1?s1.d.vo2rel:null,      s1?s1.watt:null,       s1?s1.bpm:null],
+    ['anaerobe Schwelle (VT2)', s2?s2.d.vo2rel:null,      s2?s2.watt:null,       s2?s2.bpm:null],
+    ['Maximum',                 vo2max,                   wmax,                  hfmax]
+  ];
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="l">${r[0]}</td><td>${fmt(r[1],1)}</td><td>${fmt(r[2],0)}</td><td>${fmt(r[3],0)}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+/* ======================= Datentabelle ======================= */
+const EDIT=[['watt','W',0],['rrS','RRs',0],['rrD','RRd',0],['lac','Laktat',1]];
+function renderData(){
+  const tab=$('dataTab'), th=tab.querySelector('thead'), tb=tab.querySelector('tbody');
+  $('d_count').textContent = S.samples.length + ' Zeilen';
+  th.innerHTML = '<tr><th class="l">Zeit</th><th class="l">Ereignis</th>' + EDIT.map(e=>`<th>${e[1]}</th>`).join('') +
+    '<th>VO₂ rel</th><th>VCO₂ rel</th><th>RER</th><th>VEmin</th><th>AF</th><th>HF</th><th>O₂-Puls</th><th>EQ-O₂</th><th>EQ-CO₂</th><th>BR%</th><th>outO₂</th><th>CO₂</th><th class="l">Bemerkung</th></tr>';
+  tb.innerHTML='';
+  const frag=document.createDocumentFragment();
+  S.samples.forEach((s,i)=>{
+    const d=s.d;
+    const tr=document.createElement('tr');
+    const ev=(s.auto||'');
+    let h = `<td class="l">${mmss(s.t)}</td><td class="l" style="color:${ev?'var(--accent)':'inherit'};font-weight:${ev?600:400}">${ev}</td>`;
+    EDIT.forEach(e=>{
+      h += `<td><input data-i="${i}" data-k="${e[0]}" type="number" step="${e[2]?0.1:1}" inputmode="decimal" value="${s[e[0]]==null?'':s[e[0]]}" style="min-height:30px;padding:3px 5px;width:72px;text-align:right"></td>`;
+    });
+    h += `<td>${fmt(d.vo2rel,1)}</td><td>${fmt(d.vco2rel,1)}</td><td>${fmt(d.rer,2)}</td><td>${fmt(s.ve,1)}</td><td>${fmt(s.bf,1)}</td><td>${fmt(s.bpm,0)}</td><td>${fmt(d.o2p,1)}</td><td>${fmt(d.eqo2,1)}</td><td>${fmt(d.eqco2,1)}</td><td>${fmt(d.br,0)}</td><td>${fmt(s.o2out,2)}</td><td>${fmt(s.co2,2)}</td>`;
+    h += `<td class="l"><input data-i="${i}" data-k="note" type="text" value="${(s.note||'').replace(/"/g,'&quot;')}" style="min-height:30px;padding:3px 5px;width:150px"></td>`;
+    tr.innerHTML=h;
+    frag.appendChild(tr);
+  });
+  tb.appendChild(frag);
+}
+$('dataTab').addEventListener('change', (ev)=>{
+  const el=ev.target; if(!el.dataset || el.dataset.i===undefined) return;
+  const s=S.samples[+el.dataset.i]; if(!s) return;
+  const k=el.dataset.k;
+  s[k] = (k==='note') ? el.value : num(el.value);
+  autosave(); renderResults(); renderCharts();
+});
+
+/* ======================= CSV ======================= */
+function dlFile(name, text, mime){
+  const blob=new Blob(['﻿'+text], {type:(mime||'text/csv')+';charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function baseName(){
+  const d=PAT.datum || new Date().toISOString().slice(0,10);
+  const n=[PAT.name,PAT.vname].filter(Boolean).join('_').replace(/[^\wÄÖÜäöüß -]/g,'') || 'Spiro';
+  return `${d}_${n}_SN${S.sn||'xx'}`;
+}
+function de(v,d){ return (v==null||!isFinite(v)) ? '' : v.toFixed(d).replace('.',','); }
+
+function exportSD(){
+  if(!S.samples.length) return alert('Keine Daten.');
+  const head = COLS.map(c=>c[1]).join(';');
+  const lines = S.samples.map(s=> COLS.map(c=>de(s[c[0]], c[3])).join(';'));
+  dlFile(baseName()+'_SD.csv', [head,...lines].join('\r\n'));
+}
+function exportFull(){
+  if(!S.samples.length) return alert('Keine Daten.');
+  const extra = [['watt','W',0],['rrS','RRsys',0],['rrD','RRdia',0],['lac','Laktat',1],
+    ['_rer','RER',3],['_azv','AZV',3],['_o2p','O2-Puls',3],['_vo2rel','VO2rel',3],['_vco2rel','VCO2rel',3],
+    ['_eqo2','EQ-O2',3],['_eqco2','EQ-CO2',3],['_br','BR%',2],['_kcalh','kcal/h RER',1],
+    ['_kcalFat','kcal/h Fett',1],['_kcalCho','kcal/h KH',1]];
+  const head = COLS.map(c=>c[1]).concat(extra.map(e=>e[1])).concat(['Phase','Ereignis','Bemerkung']).join(';');
+  const lines = S.samples.map(s=>{
+    const d=s.d, m={_rer:d.rer,_azv:d.azv,_o2p:d.o2p,_vo2rel:d.vo2rel,_vco2rel:d.vco2rel,
+      _eqo2:d.eqo2,_eqco2:d.eqco2,_br:d.br,_kcalh:d.kcalh,_kcalFat:d.kcalFat,_kcalCho:d.kcalCho};
+    return COLS.map(c=>de(s[c[0]], c[3]))
+      .concat(extra.map(e=> e[0].startsWith('_') ? de(m[e[0]], e[2]) : de(s[e[0]], e[2])))
+      .concat([s.phase||'', (s.auto||'').replace(/;/g,','), (s.note||'').replace(/;/g,',')]).join(';');
+  });
+  dlFile(baseName()+'_Auswertung.csv', [head,...lines].join('\r\n'));
+}
+function exportJson(){
+  if(!S.samples.length) return alert('Keine Daten.');
+  const out={ version:1, patient:PAT, sn:S.sn, firmware:S.ver, vt1:S.vt1, vt2:S.vt2,
+    loadFrom:S.loadFrom, loadTo:S.loadTo,
+    samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
+      o.watt=s.watt; o.rrS=s.rrS; o.rrD=s.rrD; o.lac=s.lac; o.note=s.note; o.auto=s.auto; o.phase=s.phase; return o; }) };
+  dlFile(baseName()+'.json', JSON.stringify(out,null,1), 'application/json');
+}
+
+function importText(text, fname){
+  const lines = text.split(/\r?\n/);
+  let sep=';', dec=true;
+  const hl = lines.find(l=>looksLikeHeader(l));
+  if(hl){ sep = (hl.split(';').length > hl.split(',').length) ? ';' : ','; }
+  else {
+    const dl = lines.find(l=>l.trim() && !l.startsWith('#'));
+    if(dl) sep = (dl.split(';').length > dl.split(',').length) ? ';' : ',';
+  }
+  dec = (sep===';');
+  let ok=0, bad=0;
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line) continue;
+    if(line.startsWith('#')){ ingestLine(line); continue; }
+    if(looksLikeHeader(line)) continue;
+    const s=parseDataLine(line, sep, dec);
+    if(!s){ bad++; continue; }
+    s.phase='import'; s.d=derive(s);
+    S.samples.push(s); ok++;
+  }
+  return {ok, bad, sep, dec, fname};
+}
+
+$('fileIn').addEventListener('change', async (ev)=>{
+  const files=[...ev.target.files];
+  const log=$('importLog'); log.innerHTML='';
+  if(S.samples.length) snapshot('Import von ' + files.map(f=>f.name).join(', '));
+  for(const f of files){
+    const txt = await f.text();
+    const r = importText(txt, f.name);
+    const d=document.createElement('div');
+    d.className='hint' + (r.ok ? '' : ' warn');
+    d.innerHTML = `<b>${f.name}</b>: ${r.ok} Zeilen übernommen${r.bad?`, ${r.bad} verworfen`:''} · Trennzeichen <code>${r.sep}</code>, Dezimal${r.dec?'komma':'punkt'}`;
+    log.appendChild(d);
+  }
+  ev.target.value='';
+  S.samples.sort((a,b)=>a.t-b.t);
+  recalcAll(); autosave(); syncVtUI(); renderAll();
+});
+
+function reconstructWatt(){
+  let t0=parseMMSS($('r_t0').value), t1=parseMMSS($('r_t1').value);
+  if(t0===null){ $('reconInfo').textContent='Belastungsbeginn fehlt.'; return; }
+  if(!S.samples.length){ $('reconInfo').textContent='Keine Daten geladen.'; return; }
+  const p=PAT.prot;
+  const trim=$('r_trim').checked, trimEnd=$('r_trimEnd').checked, zero=$('r_zero').checked;
+  const nBefore=S.samples.length;
+  snapshot(trim||trimEnd ? 'Zuschneiden und Leistung setzen' : 'Leistung setzen');
+
+  // 1. Zuschneiden
+  if(trim) S.samples = S.samples.filter(s=>s.t >= t0);
+  if(trimEnd && t1!==null) S.samples = S.samples.filter(s=>s.t <= t1);
+  const cut = nBefore - S.samples.length;
+  if(!S.samples.length){ $('reconInfo').textContent='Alle Zeilen würden wegfallen. Zeiten prüfen.'; return; }
+
+  // 2. Zeitachse nullen (nur sinnvoll, wenn davor verworfen wurde)
+  let shift=0;
+  if(trim && zero){ shift=t0; S.samples.forEach(s=>s.t-=shift); t0-=shift; if(t1!==null) t1-=shift; }
+
+  // 3. Leistung und Ereignisse je Stufe setzen
+  let n=0, lastStep=-1;
+  S.samples.forEach(s=>{
+    s.auto = (s.auto||'').split(' · ').filter(x=>x && !/^(Start|Stufe|Erholung|Stopp)/.test(x)).join(' · ');
+    const add=(txt)=>{ s.auto = s.auto ? txt+' · '+s.auto : txt; };
+    if(s.t < t0){ s.watt=null; return; }
+    if(t1!==null && s.t > t1){
+      s.watt = 0;
+      if(lastStep!==-2){ add('Erholung'); lastStep=-2; }
+      return;
+    }
+    const step=Math.floor((s.t-t0)/p.d);
+    s.watt = p.s + step*p.u;
+    if(step!==lastStep){ add(step===0 ? ('Start '+s.watt+' W') : ('Stufe '+s.watt+' W')); lastStep=step; }
+    n++;
+  });
+  const last=S.samples[S.samples.length-1];
+  if(last) last.auto = last.auto ? last.auto+' · Stopp' : 'Stopp';
+
+  S.loadFrom=t0; S.loadTo=(t1!==null?t1:null);
+  // Schwellenmarker können durch das Zuschneiden verrutschen
+  if(trim){ S.vt1=null; S.vt2=null; }
+
+  const wmax=maxOf(S.samples,s=>s.watt);
+  const parts=[`${n} Zeilen mit Leistung versehen, Maximum ${fmt(wmax,0)} W (Protokoll: ${p.s} W + ${p.u} W je ${p.d} s).`];
+  if(cut) parts.push(`${cut} Zeilen verworfen.`);
+  if(shift) parts.push(`Zeitachse um ${mmss(shift)} verschoben.`);
+  $('reconInfo').textContent = parts.join(' ');
+  recalcAll(); syncVtUI(); autosave(); renderAll();
+}
+
+/* ======================= Rückgängig ======================= */
+const UNDO=[];
+function snapshot(label){
+  try{
+    UNDO.push({ label, t:Date.now(), vt1:S.vt1, vt2:S.vt2, loadFrom:S.loadFrom, loadTo:S.loadTo,
+      samples: S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
+        o.watt=s.watt;o.rrS=s.rrS;o.rrD=s.rrD;o.lac=s.lac;o.note=s.note;o.auto=s.auto;o.phase=s.phase; return o; }) });
+    while(UNDO.length>8) UNDO.shift();
+  }catch(e){}
+  updUndo();
+}
+function undo(){
+  const u=UNDO.pop();
+  if(!u) return;
+  S.samples=u.samples; S.vt1=u.vt1; S.vt2=u.vt2; S.loadFrom=u.loadFrom; S.loadTo=u.loadTo;
+  recalcAll(); syncVtUI(); autosave(); renderAll(); updLive();
+  $('reconInfo').textContent = `Rückgängig gemacht: ${u.label}. Jetzt wieder ${S.samples.length} Zeilen.`;
+  updUndo();
+}
+function updUndo(){
+  const b=$('btnUndo');
+  if(!b) return;
+  const u=UNDO[UNDO.length-1];
+  b.disabled=!u;
+  b.textContent = u ? ('Rückgängig: '+u.label) : 'Rückgängig';
+}
+
+/* ======================= Autosave ======================= */
+function autosave(){
+  try{
+    const o={ t:Date.now(), sn:S.sn, ver:S.ver, vt1:S.vt1, vt2:S.vt2,
+      loadFrom:S.loadFrom, loadTo:S.loadTo,
+      samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
+        o.watt=s.watt;o.rrS=s.rrS;o.rrD=s.rrD;o.lac=s.lac;o.note=s.note;o.auto=s.auto;o.phase=s.phase; return o; }) };
+    localStorage.setItem('spiro.session', JSON.stringify(o));
+  }catch(e){ /* Speicher voll oder gesperrt */ }
+}
+function restore(){
+  const o=load('spiro.session');
+  if(!o||!o.samples||!o.samples.length){ alert('Keine gespeicherte Sitzung gefunden.'); return; }
+  if(S.samples.length) snapshot('Sitzung wiederherstellen');
+  S.samples=o.samples; S.sn=o.sn; S.ver=o.ver; S.vt1=o.vt1; S.vt2=o.vt2;
+  S.loadFrom=o.loadFrom; S.loadTo=o.loadTo;
+  recalcAll(); updDevInfo(); syncVtUI(); renderAll(); updLive();
+}
+
+/* ======================= Rendern ======================= */
+let renderTimer=null;
+function renderAllLazy(){
+  if(renderTimer) return;
+  renderTimer=setTimeout(()=>{ renderTimer=null; renderAll(); }, 1200);
+}
+function renderAll(){
+  recalcAll();
+  renderNorms(); renderResults(); renderCharts(); renderLiveCharts();
+  renderVtCharts(); renderEnergy(); renderData();
+}
+
+/* ======================= UI-Verdrahtung ======================= */
+function bindPatient(){
+  const map=[['p_name','name'],['p_vname','vname'],['p_geb','geb'],['p_datum','datum'],
+    ['p_sex','sex'],['p_gr','gr'],['p_kg','kg'],['p_fev1','fev1']];
+  map.forEach(([id,k])=>{
+    const el=$(id);
+    el.value = PAT[k]==null ? '' : PAT[k];
+    el.addEventListener('input', ()=>{
+      PAT[k] = (k==='gr'||k==='kg'||k==='fev1') ? num(el.value) : el.value;
+      store('spiro.patient', PAT); renderAll();
+    });
+  });
+  const opt=[['s_brfactor','brFactor',true],['s_fev1src','fev1src',false],['s_vo2max','vo2maxMode',false]];
+  opt.forEach(([id,k,isNum])=>{
+    const el=$(id); el.value=PAT[k];
+    el.addEventListener('change', ()=>{ PAT[k]= isNum ? +el.value : el.value; store('spiro.patient', PAT); renderAll(); });
+  });
+}
+function bindProtocols(){
+  const sel=$('pr_sel');
+  PROTOCOLS.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p.n; sel.appendChild(o); });
+  const o=document.createElement('option'); o.value='x'; o.textContent='eigene Werte'; sel.appendChild(o);
+  const fields=[['pr_start','s'],['pr_dauer','d'],['pr_stufe','u'],['pr_erh','e']];
+  const apply=()=>{ fields.forEach(([id,k])=> $(id).value = PAT.prot[k]); };
+  const idx = PROTOCOLS.findIndex(p=>p.n===PAT.prot.n);
+  sel.value = idx>=0 ? idx : 'x';
+  apply();
+  sel.addEventListener('change', ()=>{
+    if(sel.value!=='x'){ const p=PROTOCOLS[+sel.value]; PAT.prot={s:p.s,d:p.d,u:p.u,e:p.e,n:p.n}; apply(); store('spiro.patient',PAT); }
+  });
+  fields.forEach(([id,k])=> $(id).addEventListener('input', ()=>{
+    PAT.prot[k]=num($(id).value)||0; PAT.prot.n='eigene Werte'; sel.value='x'; store('spiro.patient',PAT);
+  }));
+}
+
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected', x===b ? 'true':'false'));
+    document.querySelectorAll('main > section').forEach(s=>s.hidden = (s.id !== 'tab-'+b.dataset.tab));
+    renderAll();
+  });
+});
+$('themeBtn').addEventListener('click', ()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  const isDark = cur ? cur==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  store('spiro.theme', isDark ? 'light' : 'dark');
+  renderAll();
+});
+
+$('btnConnect').addEventListener('click', connect);
+$('btnDisconnect').addEventListener('click', disconnect);
+$('btnStart').addEventListener('click', startTest);
+$('btnStufePlus').addEventListener('click', stufePlus);
+$('btnHalten').addEventListener('click', halten);
+$('btnErholung').addEventListener('click', erholung);
+$('btnStop').addEventListener('click', stopTest);
+$('btnMarker').addEventListener('click', setMarker);
+$('m_watt').addEventListener('change', ()=>{ S.watt = num($('m_watt').value) || 0; setPhase(S.phase); });
+$('btnAuto').addEventListener('click', autoThresholds);
+$('btnVtReset').addEventListener('click', ()=>{ S.vt1=null; S.vt2=null; $('autoInfo').hidden=true; syncVtUI(); renderAll(); });
+$('vt1r').addEventListener('input', ()=>{ S.vt1=+$('vt1r').value; syncVtUI(); renderAll(); });
+$('vt2r').addEventListener('input', ()=>{ S.vt2=+$('vt2r').value; syncVtUI(); renderAll(); });
+document.querySelectorAll('[data-nudge]').forEach(b=>b.addEventListener('click', ()=>{
+  const [d,which]=b.dataset.nudge.split(',').map(Number);
+  const k = which===1?'vt1':'vt2';
+  if(S[k]==null) S[k] = Math.floor(S.samples.length/2);
+  S[k]=Math.max(0, Math.min(S.samples.length-1, S[k]+d));
+  syncVtUI(); renderAll();
+}));
+$('g_smooth').addEventListener('change', renderAll);
+$('g_range').addEventListener('change', renderAll);
+$('btnExpSD').addEventListener('click', exportSD);
+$('btnExpFull').addEventListener('click', exportFull);
+$('btnExpJson').addEventListener('click', exportJson);
+$('btnRestore').addEventListener('click', restore);
+$('btnUndo').addEventListener('click', undo);
+$('btnRecon').addEventListener('click', reconstructWatt);
+$('btnClear').addEventListener('click', ()=>{
+  if(!confirm('Alle Messwerte dieser Sitzung löschen?')) return;
+  snapshot('Daten löschen');
+  S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null; S.loadFrom=null; S.loadTo=null;
+  try{ localStorage.removeItem('spiro.session'); }catch(e){}
+  syncVtUI(); renderAll(); updLive();
+});
+
+/* ======================= Start ======================= */
+(function init(){
+  const th=load('spiro.theme'); if(th) document.documentElement.setAttribute('data-theme', th);
+  const p=load('spiro.patient'); if(p) Object.assign(PAT, p, {prot:Object.assign(PAT.prot, p.prot||{})});
+  if(!PAT.datum) PAT.datum = new Date().toISOString().slice(0,10);
+  bindPatient(); bindProtocols();
+  setPhase('idle'); setConn(false,'getrennt');
+  if(!navigator.bluetooth) note('Kein Web Bluetooth in diesem Browser. Der CSV-Import funktioniert trotzdem.', true);
+  const saved=load('spiro.session');
+  if(saved && saved.samples && saved.samples.length){
+    $('importLog').innerHTML = `<div class="hint">Es liegt eine gespeicherte Sitzung mit ${saved.samples.length} Zeilen vom ${new Date(saved.t).toLocaleString('de-DE')} vor.</div>`;
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>
