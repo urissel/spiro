@@ -111,7 +111,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 <header>
   <div class="hrow">
     <div class="brand">Spiro Auswertung
-      <small>Spiroergometrie &middot; <span id="devInfo">kein Gerät</span></small>
+      <small><span id="appVer">–</span> &middot; <span id="devInfo">kein Gerät</span></small>
     </div>
     <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">getrennt</span></span>
     <button class="btn sec" id="themeBtn" title="Hell / Dunkel">◐</button>
@@ -481,6 +481,10 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     <p class="muted">Erwartet wird ein BLE-Gerät mit Nordic UART Service, dessen Name mit <code>SpiroVO2max</code> beginnt. Es sendet alle 5 s eine Zeile mit 26 Feldern, davor einmal je Verbindung eine Infozeile <code>#SN=…</code> und die Kopfzeile. Zeilen mit abweichender Feldzahl werden verworfen und gezählt.</p>
     <p class="muted">Ein selbstgebautes Gerät ist kein Medizinprodukt. Die Werte hängen von Sensor, Kalibrierung und Korrektur ab.</p>
   </div>
+  <div class="panel">
+    <h2>Programmversion</h2>
+    <p class="muted">Diese Auswertung: <b id="infoVer">–</b>. Die Firmware des verbundenen Geräts steht oben in der Kopfzeile, sobald eine Verbindung besteht. Der JSON-Export enthält beide Angaben.</p>
+  </div>
 </section>
 
 </main>
@@ -489,6 +493,10 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 "use strict";
 
 /* ======================= Konstanten ======================= */
+// Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
+// und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
+const APP_VERSION = 'V1.5 · 15.12.2026';
+
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
@@ -1549,7 +1557,7 @@ function exportFull(){
 }
 function exportJson(){
   if(!S.samples.length) return alert('Keine Daten.');
-  const out={ version:1, patient:PAT, sn:S.sn, firmware:S.ver, vt1:S.vt1, vt2:S.vt2,
+  const out={ version:1, app:APP_VERSION, patient:PAT, sn:S.sn, firmware:S.ver, vt1:S.vt1, vt2:S.vt2,
     loadFrom:S.loadFrom, loadTo:S.loadTo,
     samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
       o.watt=s.watt; o.rrS=s.rrS; o.rrD=s.rrD; o.lac=s.lac; o.note=s.note; o.auto=s.auto; o.phase=s.phase; return o; }) };
@@ -1806,6 +1814,8 @@ $('btnClear').addEventListener('click', ()=>{
 
 /* ======================= Start ======================= */
 (function init(){
+  $('appVer').textContent = APP_VERSION;
+  $('infoVer').textContent = APP_VERSION;
   const th=load('spiro.theme'); if(th) document.documentElement.setAttribute('data-theme', th);
   const p=load('spiro.patient'); if(p) Object.assign(PAT, p, {prot:Object.assign(PAT.prot, p.prot||{})});
   if(!PAT.datum) PAT.datum = new Date().toISOString().slice(0,10);
