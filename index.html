@@ -157,9 +157,9 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
       <div>
         <label class="f" for="s_fev1src">Atemreserve: FEV1-Quelle</label>
         <select id="s_fev1src">
-          <option value="mess">gemessen (Eingabe oben)</option>
+          <option value="norm">Normwert aus Formel (Standard)</option>
+          <option value="mess">gemessen, Eingabe oben</option>
           <option value="geraet">gemessen vom Gerät (EVC1smax)</option>
-          <option value="norm">Normwert (Formel)</option>
         </select>
       </div>
       <div>
@@ -170,6 +170,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
         </select>
       </div>
     </div>
+    <div id="fev1Check"></div>
   </div>
 
   <div class="panel">
@@ -377,10 +378,11 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     <h2>Leistung aus Protokoll rekonstruieren</h2>
     <p class="muted">Für Messungen von der SD-Karte, in denen keine Watt-Spalte enthalten ist.</p>
     <div class="flexrow">
-      <div><label class="f" for="r_t0">Belastungsbeginn (mm:ss)</label><input type="text" id="r_t0" placeholder="z.B. 17:00" inputmode="numeric"></div>
-      <div><label class="f" for="r_t1">Belastungsende (mm:ss)</label><input type="text" id="r_t1" placeholder="z.B. 28:30" inputmode="numeric"></div>
+      <div><label class="f" for="r_t0">Belastungsbeginn</label><input type="text" id="r_t0" placeholder="17:31 · 17.31 · 1051" inputmode="decimal" autocomplete="off"></div>
+      <div><label class="f" for="r_t1">Belastungsende</label><input type="text" id="r_t1" placeholder="28:55 · 28.55 · 1735" inputmode="decimal" autocomplete="off"></div>
       <div style="flex:0 0 auto"><label class="f">&nbsp;</label><button class="btn" id="btnRecon">Übernehmen</button></div>
     </div>
+    <p class="muted" id="r_echo" style="margin:8px 0 0">Minuten und Sekunden mit Doppelpunkt, Punkt oder Komma trennen. Eine Zahl ohne Trenner gilt als Sekunden.</p>
     <div class="btnrow" style="margin-top:10px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="r_trim" style="width:20px;height:20px;min-height:0;flex:0 0 auto">
@@ -448,16 +450,15 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
       <li>RER über 1,05 bis 1,10 unter Ausbelastung als Mitarbeitskriterium.</li>
       <li>Neunerregel: VEmin steigt um etwa 9 l je 25 W. Aerobe Kapazität: etwa 10 ml VO₂ je Watt.</li>
       <li>Weber-Klassen nach VO₂max: A &gt; 20, B &gt; 16, C &gt; 10, D &gt; 6, sonst E ml/kg/min.</li>
+      <li>VO₂max wird als 30-s-Mittel ausgewiesen, umschaltbar auf den Momentanwert.</li>
+      <li>EQ-CO₂ wird als Nadir unter Belastung beurteilt. Das Maximum fällt immer in die Erholungsphase und taugt nicht zur Beurteilung.</li>
+      <li>Maxima werden über die gesamte Aufzeichnung gebildet. Daten vor dem Belastungsbeginn lassen sich auf der Seite „Daten“ verwerfen.</li>
     </ul>
   </div>
   <div class="panel">
-    <h2>Abweichungen zur Excel-Mappe</h2>
-    <ul class="muted">
-      <li>Maxima werden über die gesamte Aufzeichnung gebildet, nicht über wechselnde Teilbereiche.</li>
-      <li>VO₂max standardmäßig als 30-s-Mittel, umschaltbar auf den Momentanwert.</li>
-      <li>Atemreserve wahlweise aus gemessenem FEV1 statt aus dem Normwert.</li>
-      <li>5. Perzentile des O₂-Pulses für Frauen mit negativem Vorzeichen (−10,063), wie im Kommentar der Mappe angegeben.</li>
-    </ul>
+    <h2>Grenze der Flussmessung</h2>
+    <p class="muted">Die 20-mm-Venturidüse misst bis etwa <b>8,1 L/s</b>, der Differenzdrucksensor bis 266 Pa. Beim Ruheatmen und auch unter maximaler Belastung bleiben die Spitzenflüsse darunter — die Daten der Ergometrie sind davon also nicht betroffen.</p>
+    <p class="muted">Eine <b>forcierte Expiration</b> überschreitet die Grenze bei Trainierten dagegen kurzzeitig. Schon eine kurze Überschreitung lässt das integrierte Volumen zu klein ausfallen, FEV1 und EVC werden dann unterschätzt. Deshalb ist der Normwert aus der Formel die Voreinstellung, und auf den gemessenen Wert wird nur bei belegter Messqualität umgestellt. Der Vergleich der Quellen steht auf der Seite „Proband“.</p>
   </div>
   <div class="panel">
     <h2>Kontraindikationen</h2>
@@ -534,7 +535,7 @@ const S = {
 
 const PAT = {
   name:'', vname:'', geb:'', datum:'', sex:'m', gr:null, kg:null, fev1:null,
-  brFactor:40, fev1src:'mess', vo2maxMode:'m30',
+  brFactor:40, fev1src:'norm', vo2maxMode:'m30',
   prot:{s:100,d:60,u:20,e:180,n:'Hobby: 100W + 20W / 1min'}
 };
 
@@ -556,13 +557,19 @@ function mmss(sec){
   const p=(n)=>String(n).padStart(2,'0');
   return h>0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
 }
+// Zeiteingabe. Android zeigt bei Zifferntastaturen kein ":", deshalb gelten
+// Punkt und Komma gleichwertig als Trenner. Eine Zahl ohne Trenner sind Sekunden.
+//   17:31  17.31  17,31  ->  17 min 31 s        1051 -> 17 min 31 s
 function parseMMSS(str){
-  if(!str) return null;
-  const p = String(str).split(':').map(x=>parseInt(x,10));
-  if(p.some(isNaN)) return null;
-  if(p.length===1) return p[0];
-  if(p.length===2) return p[0]*60+p[1];
-  return p[0]*3600+p[1]*60+p[2];
+  if(str===null || str===undefined) return null;
+  const s = String(str).trim();
+  if(!s) return null;
+  const parts = s.split(/[:.,]/);
+  if(parts.some(x => !/^\d+$/.test(x.trim()))) return null;
+  const n = parts.map(x => parseInt(x,10));
+  if(n.length===1) return n[0];
+  if(n.length===2) return n[0]*60 + n[1];
+  return n[0]*3600 + n[1]*60 + n[2];
 }
 function maxOf(arr, f){
   let m=null;
@@ -608,15 +615,22 @@ function norms(){
   };
 }
 
-// FEV1-Basis für die Atemreserve
+// FEV1-Basis für die Atemreserve. fev1Src() nennt, welche Quelle wirklich griff.
+let fev1Used = '–';
 function fev1Base(){
   const n = norms();
-  if(PAT.fev1src==='norm') return n ? n.fev1 : null;
-  if(PAT.fev1src==='geraet'){
-    const v = maxOf(S.samples, s=>s.evc1smax);
-    return v && v>0.5 ? v : (PAT.fev1 || (n?n.fev1:null));
-  }
-  return PAT.fev1 || (n ? n.fev1 : null);
+  const dev = (()=>{ const v = maxOf(S.samples, s=>s.evc1smax); return (v && v>0.5) ? v : null; })();
+  const nrm = n ? n.fev1 : null;
+  let v, src;
+  if(PAT.fev1src==='norm'){ v=nrm; src='Normwert'; }
+  else if(PAT.fev1src==='geraet'){ v=dev; src='Gerät'; }
+  else { v=PAT.fev1; src='gemessen'; }
+  // Ersatzkette: zuerst der Normwert, erst danach der Gerätewert, weil eine
+  // forcierte Expiration an der Flussgrenze des Venturi unterschätzt wird.
+  if(!v && nrm){ v=nrm; src='Normwert (ersatzweise)'; }
+  if(!v && dev){ v=dev; src='Gerät (ersatzweise)'; }
+  fev1Used = v ? src : '–';
+  return v || null;
 }
 
 /* ======================= Abgeleitete Größen ======================= */
@@ -1234,8 +1248,9 @@ function renderNorms(){
   $('o_bmi').textContent = fmt(bmi(),1);
   const f=fev1Base();
   $('o_fev1').textContent = fmt(f,2);
-  $('o_fev1q').textContent = 'L/s · ' + ({mess:'gemessen', geraet:'Gerät', norm:'Normwert'}[PAT.fev1src]);
+  $('o_fev1q').textContent = 'L/s · ' + fev1Used;
   $('o_vemax').textContent = fmt(f?f*PAT.brFactor:null,0);
+  renderFev1Check(n);
   if(!n){ tb.innerHTML='<tr><td class="l" colspan="4">Alter, Größe und Gewicht eingeben.</td></tr>'; return; }
   const rows=[
     ['FEV1', n.fev1, null, 'L/s', 2],
@@ -1255,6 +1270,43 @@ function renderNorms(){
     tr.innerHTML=`<td class="l">${r[0]}</td><td>${fmt(r[1],r[4])}</td><td>${r[2]==null?'–':fmt(r[2],r[4])}</td><td class="l">${r[3]}</td>`;
     tb.appendChild(tr);
   });
+}
+
+// Die Flussgrenze der 20-mm-Venturidüse liegt bei etwa 8,1 L/s. Eine forcierte
+// Expiration überschreitet sie bei Trainierten kurz, das Gerät misst dann zu wenig.
+// Hier steht, ob der gemessene Wert belastbar wirkt.
+const FLOW_LIMIT = 8.1;
+function renderFev1Check(n){
+  const host=$('fev1Check');
+  if(!host) return;
+  const dev = maxOf(S.samples, s=>s.evc1smax);
+  const nrm = n ? n.fev1 : null;
+  const ein = PAT.fev1;
+  if(!dev && !ein && !nrm){ host.innerHTML=''; return; }
+
+  const pct=(v)=> (v && nrm) ? ` (${fmt(v/nrm*100,0)} % vom Soll)` : '';
+  let h = '<h3>FEV1-Quellen im Vergleich</h3><table><thead><tr><th class="l">Quelle</th><th>FEV1 (L/s)</th><th>Anteil am Soll</th></tr></thead><tbody>';
+  const rows=[['Normwert aus Formel', nrm],['Eingabe oben', ein],['Vom Gerät gemessen (EVC1smax)', dev]];
+  rows.forEach(r=>{
+    h += `<tr><td class="l">${r[0]}</td><td>${fmt(r[1],2)}</td><td>${(r[1]&&nrm)?fmt(r[1]/nrm*100,0)+' %':'–'}</td></tr>`;
+  });
+  h += '</tbody></table>';
+  host.innerHTML = h;
+
+  const add=(txt, warn)=>{
+    const d=document.createElement('div');
+    d.className='hint'+(warn?' warn':'');
+    d.innerHTML=txt;
+    host.appendChild(d);
+  };
+  if(dev && dev > FLOW_LIMIT*0.85)
+    add(`Der Gerätewert von ${fmt(dev,2)} L/s liegt nahe der Flussgrenze von ${fmt(FLOW_LIMIT,1)} L/s. Die Messung hat mit hoher Wahrscheinlichkeit begrenzt, der Wert ist nicht verwertbar.`, true);
+  else if(dev && nrm && dev < nrm*0.85)
+    add(`Der Gerätewert liegt ${fmt((1-dev/nrm)*100,0)} % unter dem Soll${pct(dev)}. Bei einer forcierten Expiration spricht das für eine Begrenzung durch die Flussgrenze. Beim Normwert bleiben.`, true);
+  else if(dev && nrm)
+    add(`Der Gerätewert liegt bei ${fmt(dev/nrm*100,0)} % des Solls. Wenn die Messqualität stimmte, kannst du auf den gemessenen Wert umstellen.`);
+  if(ein && nrm && (ein < nrm*0.7 || ein > nrm*1.4))
+    add(`Die Eingabe weicht stark vom Soll ab${pct(ein)}. Bitte die Einheit prüfen, erwartet werden L/s.`, true);
 }
 
 function vo2maxMeasured(){
@@ -1281,7 +1333,7 @@ function renderResults(){
     ['Leistung max', maxOf(S.samples,s=>s.watt), n?n.pmax:null, 'W', 0],
     ['RER max', maxOf(S.samples,s=>s.d.rer), null, '', 2],
     ['Atemreserve min', minOf(S.samples,s=>s.d.br), null, '%', 0],
-    ['EQ-CO₂ max', maxOf(S.samples,s=>s.d.eqco2), null, '', 1],
+    ['EQ-CO₂ Nadir (Belastung)', (()=>{ const [a,b]=loadRange(); return minOf(S.samples.slice(a,b+1), s=>s.d.eqco2); })(), null, '', 1],
     ['EVC max (Gerät)', maxOf(S.samples,s=>s.evcmax), null, 'L', 2],
     ['FEV1 max (Gerät)', maxOf(S.samples,s=>s.evc1smax), n?n.fev1:null, 'L/s', 2],
     ['RR systolisch max', maxOf(S.samples,s=>s.rrS), null, 'mmHg', 0],
@@ -1318,13 +1370,16 @@ function renderCrit(){
   const hfMax=maxOf(S.samples,s=>s.bpm);
   const lacMax=maxOf(S.samples,s=>s.lac);
   const brMin=minOf(S.samples,s=>s.d.br);
-  const eqco2=maxOf(S.samples,s=>s.d.eqco2);
+  // Beurteilt wird das Minimum (Nadir) während der Belastung, nicht das Maximum:
+  // gegen Ende und in der Erholung steigt EQ-CO2 immer an.
+  const [la,lb]=loadRange();
+  const eqco2=minOf(S.samples.slice(la,lb+1), s=>s.d.eqco2);
   const rows=[
     ['RER unter Ausbelastung', rerMax, 1.10, rerMax!=null && rerMax>1.10, 2, 'über 1,10 spricht für gute Mitarbeit'],
     ['HF max vs. Zielherzfrequenz', hfMax, n?n.hfmax:null, (hfMax!=null&&n&&hfMax>=n.hfmax), 0, 'Zielherzfrequenz erreicht'],
     ['Laktat max', lacMax, 7, lacMax!=null && lacMax>7, 1, 'über 7 mmol/l'],
     ['Atemreserve min', brMin, 19, brMin!=null && brMin>=19, 0, 'unter 19 % spricht für ventilatorische Limitierung'],
-    ['EQ-CO₂ max', eqco2, 35, eqco2!=null && eqco2<=35, 1, 'über 35 gilt als auffällig']
+    ['EQ-CO₂ Nadir', eqco2, 35, eqco2!=null && eqco2<=35, 1, 'niedrigster Wert unter Belastung, über 35 gilt als auffällig']
   ];
   rows.forEach(r=>{
     const tr=document.createElement('tr');
@@ -1728,6 +1783,19 @@ $('btnExpJson').addEventListener('click', exportJson);
 $('btnRestore').addEventListener('click', restore);
 $('btnUndo').addEventListener('click', undo);
 $('btnRecon').addEventListener('click', reconstructWatt);
+// Verstandene Zeiten sofort zurückmelden, damit die Trennerfrage sichtbar geklärt ist
+function updReconEcho(){
+  const a=parseMMSS($('r_t0').value), b=parseMMSS($('r_t1').value);
+  const p=[];
+  if(a!==null) p.push('Beginn '+mmss(a));
+  if(b!==null) p.push('Ende '+mmss(b));
+  if(a!==null && b!==null && b>a) p.push('Dauer '+mmss(b-a));
+  $('r_echo').textContent = p.length
+    ? 'Verstanden als: ' + p.join(' · ')
+    : 'Minuten und Sekunden mit Doppelpunkt, Punkt oder Komma trennen. Eine Zahl ohne Trenner gilt als Sekunden.';
+}
+$('r_t0').addEventListener('input', updReconEcho);
+$('r_t1').addEventListener('input', updReconEcho);
 $('btnClear').addEventListener('click', ()=>{
   if(!confirm('Alle Messwerte dieser Sitzung löschen?')) return;
   snapshot('Daten löschen');
