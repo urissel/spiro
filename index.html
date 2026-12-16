@@ -302,6 +302,10 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     <h2>Ventilatorische Schwellen</h2>
     <div class="btnrow">
       <button class="btn" id="btnAuto">Automatisch vorschlagen</button>
+      <select id="vtMethod" style="width:auto;min-width:260px">
+        <option value="min">Verfahren: Minimum der Atemäquivalente</option>
+        <option value="knick">Verfahren: Knickpunkt (V-Slope und EQ-CO₂)</option>
+      </select>
       <button class="btn sec" id="btnVtReset">Zurücksetzen</button>
       <select id="vtTarget" style="width:auto;min-width:160px">
         <option value="1">Antippen setzt VT1</option>
@@ -495,7 +499,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V1.5 · 15.12.2026';
+const APP_VERSION = 'V1.7 · 16.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -543,7 +547,7 @@ const S = {
 
 const PAT = {
   name:'', vname:'', geb:'', datum:'', sex:'m', gr:null, kg:null, fev1:null,
-  brFactor:40, fev1src:'norm', vo2maxMode:'m30',
+  brFactor:40, fev1src:'norm', vo2maxMode:'m30', vtMethod:'min',
   prot:{s:100,d:60,u:20,e:180,n:'Hobby: 100W + 20W / 1min'}
 };
 
@@ -604,9 +608,11 @@ function norms(){
   if(A===null||!H||!W) return null;
   const vo2shipAbs = m ? 254.761-22.6925*A+17.2463*H+4.4114*W
                        : -54.739-9.8085*A+9.9172*H+8.0557*W;
-  const vo2friendAbs = m ? -1395-23.06*A+23.15*H+9.51*W
-                         : 58-17.04*A+9.97*H+10.2*W;
+  // FRIEND: der relative Wert ist die Grundformel, der absolute folgt daraus.
+  // Die ältere absolute Formel (−1395 − 23,06·A + 23,15·H + 9,51·W) liefert
+  // einen anderen Wert und wird nicht gemischt.
   const vo2friendRel = 79.9-0.39*A-13.7*(m?0:1)-0.2794*W;
+  const vo2friendAbs = vo2friendRel*W;
   return {
     A, H, W, m,
     fev1:  m ? -3.2019-0.02358*A+0.04746*H : -1.547-0.02401*A+0.03463*H,
@@ -1180,59 +1186,138 @@ function loadRange(){
   return [a,b];
 }
 
-function vSlope(a, b){
-  // zweiteilige Regression auf VCO2 über VO2, Bruchpunkt mit kleinstem Fehler
-  const pts=[];
-  for(let i=a;i<=b;i++){ const s=S.samples[i]; if(s.d.vo2abs&&s.d.vco2abs) pts.push([s.d.vo2abs, s.d.vco2abs, i]); }
-  if(pts.length<10) return null;
-  pts.sort((p,q)=>p[0]-q[0]);
-  const fit=(arr)=>{
-    const n=arr.length; if(n<3) return 1e18;
-    let sx=0,sy=0,sxx=0,sxy=0;
-    arr.forEach(p=>{sx+=p[0];sy+=p[1];sxx+=p[0]*p[0];sxy+=p[0]*p[1];});
-    const den=n*sxx-sx*sx; if(Math.abs(den)<1e-12) return 1e18;
-    const m=(n*sxy-sx*sy)/den, q=(sy-m*sx)/n;
-    let e=0; arr.forEach(p=>{ const r=p[1]-(m*p[0]+q); e+=r*r; });
-    return e;
-  };
-  let best=null, bestE=1e18;
-  for(let k=4;k<pts.length-4;k++){
-    const e=fit(pts.slice(0,k+1))+fit(pts.slice(k));
+// Knickpunkt einer Kurve: zweiteilige Regression, Bruchstelle mit dem kleinsten
+// Gesamtfehler. Nur Knicke nach oben zaehlen. Das Minimum einer Kurve taugt nicht
+// als Schwelle, wenn sie ein breites flaches Plateau hat - dann liegt das Minimum
+// zufaellig irgendwo darin, der Knick dagegen markiert den Uebergang.
+function fitSeg(arr){
+  const n=arr.length;
+  if(n<4) return null;
+  let sx=0,sy=0,sxx=0,sxy=0;
+  arr.forEach(p=>{sx+=p[0];sy+=p[1];sxx+=p[0]*p[0];sxy+=p[0]*p[1];});
+  const den=n*sxx-sx*sx;
+  if(Math.abs(den)<1e-12) return null;
+  const m=(n*sxy-sx*sy)/den, q=(sy-m*sx)/n;
+  let e=0; arr.forEach(p=>{ const r=p[1]-(m*p[0]+q); e+=r*r; });
+  return {slope:m, sse:e};
+}
+function breakPoint(pts, risingOnly){
+  if(!pts || pts.length<12) return null;
+  let best=null, bestE=Infinity;
+  for(let k=5;k<pts.length-5;k++){
+    const A=fitSeg(pts.slice(0,k+1)), B=fitSeg(pts.slice(k));
+    if(!A||!B) continue;
+    if(risingOnly && !(B.slope > A.slope)) continue;
+    const e=A.sse+B.sse;
     if(e<bestE){ bestE=e; best=k; }
   }
-  return best===null ? null : pts[best][2];
+  return best;
+}
+// gleitendes Mittel ueber die y-Werte, gegen das Rauschen der Einzelatemzuege
+function smoothY(pts, n){
+  if(n<=1) return pts;
+  const half=Math.floor(n/2);
+  return pts.map((p,i)=>{
+    let sum=0,c=0;
+    for(let j=Math.max(0,i-half); j<=Math.min(pts.length-1,i+half); j++){
+      const v=pts[j][1]; if(v!=null&&isFinite(v)){ sum+=v; c++; }
+    }
+    return [p[0], c?sum/c:null, p[2]];
+  });
+}
+function vSlope(a, b){
+  let pts=[];
+  for(let i=a;i<=b;i++){ const s=S.samples[i]; if(s.d.vo2abs&&s.d.vco2abs) pts.push([s.d.vo2abs, s.d.vco2abs, i]); }
+  pts.sort((p,q)=>p[0]-q[0]);
+  pts=smoothY(pts,3);
+  const k=breakPoint(pts, true);
+  return k===null ? null : pts[k][2];
 }
 
+// Zwei Verfahren zur Schwellenbestimmung, auf der Seite "Schwellen" umschaltbar.
+//
+//   min   - VT1 am Minimum von EQ-O2, VT2 am Minimum von EQ-CO2.
+//           Einfach und gut nachvollziehbar. Hat die Kurve ein breites flaches
+//           Plateau, liegt das Minimum darin allerdings nicht eindeutig fest.
+//   knick - VT1 nach dem V-Slope-Verfahren (VCO2 ueber VO2), VT2 am Knick der
+//           EQ-CO2-Kurve, gesucht ab deren eigenem Minimum. Findet den Uebergang
+//           statt des tiefsten Punktes, reagiert dafuer empfindlicher auf das
+//           Ende der Belastung.
 function autoThresholds(){
-  if(S.samples.length<12){ showAuto('Zu wenige Messwerte für einen Vorschlag.'); return; }
+  if(S.samples.length<16){ showAuto('Zu wenige Messwerte für einen Vorschlag.'); return; }
+  const mode = PAT.vtMethod || 'min';
   const [a,b]=loadRange();
-  // VT1: Minimum EQ-O2, frühestens 1 min nach Belastungsbeginn, höchstens bis RER = 1
-  const tA = S.samples[a].t + 60;
-  let rer1 = b;
-  for(let i=a;i<=b;i++){ if(S.samples[i].d.rer>=1){ rer1=i; break; } }
-  let vt1=null, m1=1e18;
-  for(let i=a;i<=Math.max(a+2,rer1);i++){
-    const s=S.samples[i]; if(s.t<tA) continue;
-    if(s.d.eqo2!=null && s.d.eqo2<m1){ m1=s.d.eqo2; vt1=i; }
-  }
+  const tA = S.samples[a].t + 60;          // die erste Minute bleibt außen vor
+  const txt=[];
+  let vt1=null, vt2=null, nad=null, nv=null;
+
+  // Suchfenster für VT1 endet, wenn der RER 1,0 erreicht
+  let rer1=b;
+  for(let i=a;i<=b;i++){ if(S.samples[i].d.rer>=1.0){ rer1=i; break; } }
   const vs = vSlope(a,b);
-  // VT2: Minimum EQ-CO2, zwingend nach VT1
-  let vt2=null, m2=1e18;
-  for(let i=(vt1!=null?vt1+1:a);i<=b;i++){
-    const s=S.samples[i];
-    if(s.d.eqco2!=null && s.d.eqco2<m2){ m2=s.d.eqco2; vt2=i; }
+
+  if(mode==='knick'){
+    vt1 = vs;
+    // Fenster bis 60 s nach Belastungsende, weil VO2 und VCO2 nachhinken
+    let endIdx=b;
+    const tEnd=S.samples[b].t+60;
+    while(endIdx+1 < S.samples.length && S.samples[endIdx+1].t <= tEnd) endIdx++;
+    nv=Infinity;
+    for(let i=a;i<=endIdx;i++){
+      const s=S.samples[i];
+      if(s.t>=tA && s.d.eqco2!=null && isFinite(s.d.eqco2) && s.d.eqco2<nv){ nv=s.d.eqco2; nad=i; }
+    }
+    let p2=[];
+    for(let i=(nad!=null?nad:a); i<=endIdx; i++){
+      const s=S.samples[i];
+      if(s.d.eqco2!=null && isFinite(s.d.eqco2)) p2.push([s.t, s.d.eqco2, i]);
+    }
+    p2=smoothY(p2,3);
+    const k2=breakPoint(p2, true);
+    vt2 = k2===null ? null : p2[k2][2];
+    if(vt1!=null && vt2!=null && vt2<=vt1) vt2=null;
+    if(vt1!=null) txt.push(`VT1 nach dem V-Slope-Verfahren bei ${mmss(S.samples[vt1].t)}.`);
+    else txt.push('Für VT1 ließ sich kein Knick bestimmen.');
+    if(vt2!=null) txt.push(`VT2 am Knick der EQ-CO\u2082-Kurve bei ${mmss(S.samples[vt2].t)}, Minimum der Kurve ${fmt(nv,1)} bei ${mmss(S.samples[nad].t)}.`);
+    else txt.push('Für VT2 ließ sich kein Knick bestimmen. Möglicherweise wurde die Schwelle im Test nicht erreicht.');
+  } else {
+    let m1=Infinity;
+    for(let i=a;i<=Math.max(a+2,rer1);i++){
+      const s=S.samples[i];
+      if(s.t<tA) continue;
+      if(s.d.eqo2!=null && isFinite(s.d.eqo2) && s.d.eqo2<m1){ m1=s.d.eqo2; vt1=i; }
+    }
+    nv=Infinity;
+    for(let i=(vt1!=null?vt1+1:a);i<=b;i++){
+      const s=S.samples[i];
+      if(s.d.eqco2!=null && isFinite(s.d.eqco2) && s.d.eqco2<nv){ nv=s.d.eqco2; vt2=i; }
+    }
+    nad=vt2;
+    if(vt1!=null) txt.push(`VT1 am Minimum von EQ-O\u2082 (${fmt(m1,1)}) bei ${mmss(S.samples[vt1].t)}.`);
+    if(vs!=null)  txt.push(`V-Slope-Bruchpunkt bei ${mmss(S.samples[vs].t)} \u2014 zum Vergleich, nicht übernommen.`);
+    if(vt2!=null) txt.push(`VT2 am Minimum von EQ-CO\u2082 (${fmt(nv,1)}) bei ${mmss(S.samples[vt2].t)}.`);
+    if(vt1!=null && S.samples[vt1].t <= tA+6)
+      txt.push('Achtung: VT1 liegt am Anfang des Suchfensters, das Minimum kann davor liegen.');
   }
+
   if(vt1!=null) S.vt1=vt1;
   if(vt2!=null) S.vt2=vt2;
-  const txt = [];
-  if(vt1!=null) txt.push(`VT1 aus dem Minimum von EQ-O₂ (${fmt(m1,1)}) bei ${mmss(S.samples[vt1].t)}.`);
-  if(vs!=null)  txt.push(`V-Slope-Bruchpunkt bei ${mmss(S.samples[vs].t)} — zum Vergleich, nicht übernommen.`);
-  if(vt2!=null) txt.push(`VT2 aus dem Minimum von EQ-CO₂ (${fmt(m2,1)}) bei ${mmss(S.samples[vt2].t)}.`);
-  // Warnungen, wenn der Vorschlag am Rand liegt oder beide zusammenfallen
-  if(vt1!=null && S.samples[vt1].t <= tA+6)
-    txt.push('Achtung: VT1 liegt am Anfang des Suchfensters, das Minimum kann davor liegen.');
-  if(vt1!=null && vt2!=null && (S.samples[vt2].t - S.samples[vt1].t) < 60)
-    txt.push('Achtung: Beide Schwellen fallen fast zusammen, das spricht gegen einen verwertbaren Vorschlag.');
+
+  // Hinweise, die für beide Verfahren gelten
+  if(vt1!=null && vt2!=null){
+    if((S.samples[vt2].t - S.samples[vt1].t) < 60)
+      txt.push('Achtung: beide Schwellen fallen fast zusammen.');
+    const vm=vo2maxMeasured();
+    if(vm){
+      const p1=S.samples[vt1].d.vo2rel/vm*100, p2p=S.samples[vt2].d.vo2rel/vm*100;
+      txt.push(`VT1 liegt bei ${fmt(p1,0)} %, VT2 bei ${fmt(p2p,0)} % der VO\u2082max; üblich sind etwa 50 bis 65 % und 70 bis 90 %.`);
+    }
+    const r1=S.samples[vt1].d.rer, r2=S.samples[vt2].d.rer;
+    if(r1!=null && r1<0.80) txt.push(`Hinweis: der RER an VT1 beträgt nur ${fmt(r1,2)}, erwartet werden etwa 0,85 bis 0,95.`);
+    if(r2!=null && r2<0.92) txt.push(`Hinweis: der RER an VT2 beträgt nur ${fmt(r2,2)}, erwartet werden etwa 0,95 bis 1,00.`);
+  }
+  if(vt2!=null && S.samples[vt2].t >= S.samples[b].t - 30)
+    txt.push('Achtung: VT2 liegt am Ende der Belastung, der Wert ist dann unsicher.');
   txt.push('Bitte anhand der Kurven prüfen und bei Bedarf verschieben.');
   showAuto(txt.join(' '));
   syncVtUI(); renderAll();
@@ -1317,33 +1402,44 @@ function renderFev1Check(n){
     add(`Die Eingabe weicht stark vom Soll ab${pct(ein)}. Bitte die Einheit prüfen, erwartet werden L/s.`, true);
 }
 
+// Auswertungsbereich: ab dem Belastungsbeginn bis zum Ende, Erholung eingeschlossen.
+// Daten davor sind Aufwärm- und Einschwingphase; dort stehen Zeilen mit VO2 nahe
+// null, die als Maximum von RER oder EQ-CO2 sonst unsinnige Werte liefern.
+function evalSet(){
+  if(S.loadFrom==null) return S.samples;
+  const [a] = loadRange();
+  return S.samples.slice(a);
+}
 function vo2maxMeasured(){
+  const ES = evalSet();
   if(PAT.vo2maxMode==='m30'){
-    const v = maxOf(S.samples, s=>s.vo2kg30);
+    const v = maxOf(ES, s=>s.vo2kg30);
     if(v) return v;
   }
-  return maxOf(S.samples, s=>s.d.vo2rel);
+  return maxOf(ES, s=>s.d.vo2rel);
 }
 
 function renderResults(){
   const tb=$('resTab').querySelector('tbody'); tb.innerHTML='';
   const n=norms(), A=age(), W=PAT.kg;
   if(!S.samples.length){ tb.innerHTML='<tr><td class="l" colspan="5">Keine Messdaten.</td></tr>'; renderCrit(); renderPlaus(); return; }
+  const ES = evalSet();
+  const [la0, lb0] = loadRange();
   const vo2rel = vo2maxMeasured();
-  const vo2abs = (vo2rel&&W) ? vo2rel*W : maxOf(S.samples, s=>s.vo2);
+  const vo2abs = (vo2rel&&W) ? vo2rel*W : maxOf(ES, s=>s.vo2);
   const rows=[
     ['VO₂max relativ', vo2rel, n?n.vo2shipRel:null, 'ml/kg/min', 1],
     ['VO₂max absolut', vo2abs, n?n.vo2shipAbs:null, 'ml/min', 0],
-    ['O₂-Puls max', maxOf(S.samples,s=>s.d.o2p), n?n.o2puls:null, 'ml/HF', 2],
-    ['HF max', maxOf(S.samples,s=>s.bpm), n?n.hfmax:null, '1/min', 0],
-    ['VEmin max', maxOf(S.samples,s=>s.ve), n?n.vemax:null, 'l/min', 1],
-    ['AF max', maxOf(S.samples,s=>s.bf), n?n.afmax:null, '1/min', 1],
-    ['Leistung max', maxOf(S.samples,s=>s.watt), n?n.pmax:null, 'W', 0],
-    ['RER max', maxOf(S.samples,s=>s.d.rer), null, '', 2],
-    ['Atemreserve min', minOf(S.samples,s=>s.d.br), null, '%', 0],
-    ['EQ-CO₂ Nadir (Belastung)', (()=>{ const [a,b]=loadRange(); return minOf(S.samples.slice(a,b+1), s=>s.d.eqco2); })(), null, '', 1],
-    ['EVC max (Gerät)', maxOf(S.samples,s=>s.evcmax), null, 'L', 2],
-    ['FEV1 max (Gerät)', maxOf(S.samples,s=>s.evc1smax), n?n.fev1:null, 'L/s', 2],
+    ['O₂-Puls max', maxOf(ES,s=>s.d.o2p), n?n.o2puls:null, 'ml/HF', 2],
+    ['HF max', maxOf(ES,s=>s.bpm), n?n.hfmax:null, '1/min', 0],
+    ['VEmin max', maxOf(ES,s=>s.ve), n?n.vemax:null, 'l/min', 1],
+    ['AF max', maxOf(ES,s=>s.bf), n?n.afmax:null, '1/min', 1],
+    ['Leistung max', maxOf(ES,s=>s.watt), n?n.pmax:null, 'W', 0],
+    ['RER max', maxOf(ES,s=>s.d.rer), null, '', 2],
+    ['Atemreserve min', minOf(ES,s=>s.d.br), null, '%', 0],
+    ['EQ-CO₂ Nadir (Belastung)', minOf(S.samples.slice(la0,lb0+1), s=>s.d.eqco2), null, '', 1],
+    ['EVC max (Gerät)', maxOf(ES,s=>s.evcmax), null, 'L', 2],
+    ['FEV1 max (Gerät)', maxOf(ES,s=>s.evc1smax), n?n.fev1:null, 'L/s', 2],
     ['RR systolisch max', maxOf(S.samples,s=>s.rrS), null, 'mmHg', 0],
     ['RR diastolisch max', maxOf(S.samples,s=>s.rrD), null, 'mmHg', 0],
     ['Laktat max', maxOf(S.samples,s=>s.lac), null, 'mmol/l', 1],
@@ -1374,10 +1470,11 @@ function renderCrit(){
   const tb=$('critTab').querySelector('tbody'); tb.innerHTML='';
   if(!S.samples.length) return;
   const n=norms();
-  const rerMax=maxOf(S.samples,s=>s.d.rer);
-  const hfMax=maxOf(S.samples,s=>s.bpm);
+  const ES=evalSet();
+  const rerMax=maxOf(ES,s=>s.d.rer);
+  const hfMax=maxOf(ES,s=>s.bpm);
   const lacMax=maxOf(S.samples,s=>s.lac);
-  const brMin=minOf(S.samples,s=>s.d.br);
+  const brMin=minOf(ES,s=>s.d.br);
   // Beurteilt wird das Minimum (Nadir) während der Belastung, nicht das Maximum:
   // gegen Ende und in der Erholung steigt EQ-CO2 immer an.
   const [la,lb]=loadRange();
@@ -1773,6 +1870,7 @@ $('btnStop').addEventListener('click', stopTest);
 $('btnMarker').addEventListener('click', setMarker);
 $('m_watt').addEventListener('change', ()=>{ S.watt = num($('m_watt').value) || 0; setPhase(S.phase); });
 $('btnAuto').addEventListener('click', autoThresholds);
+$('vtMethod').addEventListener('change', ()=>{ PAT.vtMethod=$('vtMethod').value; store('spiro.patient',PAT); });
 $('btnVtReset').addEventListener('click', ()=>{ S.vt1=null; S.vt2=null; $('autoInfo').hidden=true; syncVtUI(); renderAll(); });
 $('vt1r').addEventListener('input', ()=>{ S.vt1=+$('vt1r').value; syncVtUI(); renderAll(); });
 $('vt2r').addEventListener('input', ()=>{ S.vt2=+$('vt2r').value; syncVtUI(); renderAll(); });
@@ -1819,6 +1917,7 @@ $('btnClear').addEventListener('click', ()=>{
   const th=load('spiro.theme'); if(th) document.documentElement.setAttribute('data-theme', th);
   const p=load('spiro.patient'); if(p) Object.assign(PAT, p, {prot:Object.assign(PAT.prot, p.prot||{})});
   if(!PAT.datum) PAT.datum = new Date().toISOString().slice(0,10);
+  if(PAT.vtMethod) $('vtMethod').value = PAT.vtMethod;
   bindPatient(); bindProtocols();
   setPhase('idle'); setConn(false,'getrennt');
   if(!navigator.bluetooth) note('Kein Web Bluetooth in diesem Browser. Der CSV-Import funktioniert trotzdem.', true);
