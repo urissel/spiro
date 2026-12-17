@@ -499,7 +499,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V1.7 · 16.12.2026';
+const APP_VERSION = 'V1.8 · 17.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -542,7 +542,8 @@ const S = {
   t0: null,             // ms Startzeit der Belastung
   vt1: null, vt2: null,
   loadFrom: null, loadTo: null,
-  pendingAuto: null      // Ereignis, das der nächsten Messzeile zugeordnet wird
+  pendingAuto: null,     // Ereignis, das der nächsten Messzeile zugeordnet wird
+  info: {}               // weitere Felder aus der Infozeile des Geräts
 };
 
 const PAT = {
@@ -701,6 +702,7 @@ function ingestLine(raw){
   if(line.startsWith('#')){
     const kv = {};
     line.slice(1).split(';').forEach(p=>{ const i=p.indexOf('='); if(i>0) kv[p.slice(0,i).trim()]=p.slice(i+1).trim(); });
+    S.info = Object.assign(S.info||{}, kv);
     if(kv.SN) S.sn = kv.SN;
     if(kv.VER) S.ver = kv.VER;
     updDevInfo();
@@ -1527,6 +1529,16 @@ function renderPlaus(){
   if(o2in!=null) out.push([`inO₂ ${fmt(o2in,2)} %`, o2in>20, 'unter 20 % deutet auf einen erschöpften O₂-Sensor']);
   const volt = minOf(S.samples, s=>s.volt);
   if(volt!=null) out.push([`Batterie min ${fmt(volt,2)} V`, volt>3.6, 'unter 3,6 V kritisch']);
+  // Meldungen des Geräts aus der Infozeile (ab Firmware V4.1)
+  if(S.info && S.info.FLIM!=null){
+    const n=+S.info.FLIM;
+    out.push([`Flussgrenze ${n}× überschritten`, n===0,
+      n===0 ? 'kein Messwert über 8,1 L/s' : 'FEV1 und EVC sind dann zu klein, Normwert verwenden']);
+  }
+  if(S.info && S.info.GAPMAX!=null){
+    const g=+S.info.GAPMAX;
+    out.push([`größte Messlücke ${g} ms`, g<=50, 'über 50 ms wird das Volumen des Abschnitts zu klein verbucht']);
+  }
   if(S.bad) out.push([`${S.bad} unvollständige Zeilen verworfen`, false, 'Übertragung prüfen']);
 
   out.forEach(o=>{
