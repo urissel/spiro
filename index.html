@@ -71,6 +71,7 @@ textarea{min-height:70px; resize:vertical}
   font-weight:600; cursor:pointer; min-height:44px;
 }
 .btn.sec{background:var(--panel2); color:var(--txt); border:1px solid var(--line)}
+.btn.armed{background:var(--bad); color:#fff; border-color:var(--bad)}
 .btn.danger{background:var(--bad)}
 .btn.go{background:var(--ok)}
 .btn:disabled{opacity:.45; cursor:default}
@@ -132,7 +133,24 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 <!-- ============ PROBAND ============ -->
 <section id="tab-proband">
   <div class="panel">
-    <h2>Probandendaten</h2>
+    <h2>Proband</h2>
+    <div class="flexrow">
+      <div style="flex:3 1 280px">
+        <label class="f" for="pt_sel">Gespeicherte Probanden</label>
+        <select id="pt_sel"></select>
+      </div>
+      <div style="flex:0 0 auto"><label class="f">&nbsp;</label>
+        <div class="btnrow">
+          <button class="btn sec" id="btnPtSave">Übernehmen</button>
+          <button class="btn sec" id="btnPtDel">Entfernen</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted" id="pt_note" style="margin:8px 0 0">Gespeichert werden Name, Geburtsdatum, Geschlecht, Größe, Gewicht, FEV1, Protokoll und die Einstellungen — nicht die Messwerte.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Stammdaten</h2>
     <div class="grid g2">
       <div><label class="f" for="p_name">Name</label><input type="text" id="p_name" autocomplete="off"></div>
       <div><label class="f" for="p_vname">Vorname</label><input type="text" id="p_vname" autocomplete="off"></div>
@@ -152,7 +170,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     <div class="flexrow" style="margin-top:12px">
       <div>
         <label class="f" for="s_brfactor">Atemreserve: Faktor auf FEV1</label>
-        <select id="s_brfactor"><option value="40">× 40 (Standard)</option><option value="30">× 30</option></select>
+        <select id="s_brfactor"><option value="40">× 40 (Standard)</option><option value="35">× 35</option><option value="30">× 30</option></select>
       </div>
       <div>
         <label class="f" for="s_fev1src">Atemreserve: FEV1-Quelle</label>
@@ -187,14 +205,27 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
   <div class="panel">
     <h2>Protokoll</h2>
     <div class="flexrow">
-      <div style="flex:2 1 260px">
+      <div style="flex:3 1 280px">
         <label class="f" for="pr_sel">Vorlage</label>
         <select id="pr_sel"></select>
       </div>
+      <div style="flex:0 0 auto"><label class="f">&nbsp;</label>
+        <div class="btnrow">
+          <button class="btn sec" id="btnPrSave">Speichern</button>
+          <button class="btn sec" id="btnPrDel">Entfernen</button>
+        </div>
+      </div>
+    </div>
+    <div class="flexrow" style="margin-top:10px">
+      <div style="flex:2 1 220px"><label class="f" for="pr_name">Bezeichnung</label><input type="text" id="pr_name" autocomplete="off"></div>
       <div><label class="f" for="pr_start">Start (W)</label><input type="number" id="pr_start" inputmode="numeric"></div>
       <div><label class="f" for="pr_dauer">Stufendauer (s)</label><input type="number" id="pr_dauer" inputmode="numeric"></div>
       <div><label class="f" for="pr_stufe">Stufe (W)</label><input type="number" id="pr_stufe" inputmode="numeric"></div>
       <div><label class="f" for="pr_erh">Erholung (s)</label><input type="number" id="pr_erh" inputmode="numeric"></div>
+    </div>
+    <p class="muted" id="pr_note" style="margin:10px 0 0">„Speichern" legt unter der eingetragenen Bezeichnung eine neue Vorlage an oder überschreibt die gleichnamige.</p>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn sec" id="btnPrDefaults">Fehlende Standardvorlagen ergänzen</button>
     </div>
   </div>
 </section>
@@ -368,13 +399,13 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
   <div class="panel">
     <h2>Import</h2>
     <div class="btnrow">
-      <label class="btn sec" for="fileIn" style="display:inline-flex;align-items:center">CSV von SD-Karte laden</label>
-      <input type="file" id="fileIn" accept=".csv,.txt,text/csv,text/plain" multiple hidden>
+      <label class="btn sec" for="fileIn" style="display:inline-flex;align-items:center">CSV oder Sitzung laden</label>
+      <input type="file" id="fileIn" accept=".csv,.txt,.json,text/csv,text/plain,application/json" multiple hidden>
       <button class="btn sec" id="btnRestore">Letzte Sitzung wiederherstellen</button>
       <button class="btn sec" id="btnUndo" disabled>Rückgängig</button>
-      <button class="btn danger" id="btnClear">Daten löschen</button>
+      <button class="btn danger" id="btnNew">Neue Messung</button>
     </div>
-    <p class="muted" style="margin:8px 0 0">Erkennt beide Formate: SD-Karte (Trennzeichen <code>;</code>, Dezimalkomma) und App/USB (Trennzeichen <code>,</code>, Dezimalpunkt). Mehrere Dateien werden hintereinander angehängt.</p>
+    <p class="muted" style="margin:8px 0 0">CSV erkennt beide Formate: SD-Karte (Trennzeichen <code>;</code>, Dezimalkomma) und App/USB (Trennzeichen <code>,</code>, Dezimalpunkt); mehrere Dateien werden hintereinander angehängt. Eine JSON-Sitzung ersetzt dagegen den gesamten Inhalt, samt Probandendaten und Schwellen.</p>
     <div id="importLog"></div>
   </div>
 
@@ -499,7 +530,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V1.8 · 17.12.2026';
+const APP_VERSION = 'V2.2 · 17.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -518,15 +549,13 @@ const COLS = [
 ];
 const NCOL = COLS.length;
 
-const PROTOCOLS = [
+const DEFAULT_PROTOCOLS = [
   {n:'Patient leicht: 10W +10W / 1min', s:10,  d:60, u:10, e:360},
   {n:'Patient fit: 20W +20W / 1min',    s:20,  d:60, u:20, e:360},
   {n:'Anfänger: 50W +20W / 1min',       s:50,  d:60, u:20, e:180},
   {n:'Hobby: 100W + 20W / 1min',        s:100, d:60, u:20, e:180},
   {n:'Leistung: 100W + 30W / 1min',     s:100, d:60, u:30, e:180},
-  {n:'Profi: 100W + 40W / 1min',        s:100, d:60, u:40, e:180},
-  {n:'Schwinn IC8: 20 + 10 / 1min',     s:20,  d:60, u:10, e:180},
-  {n:'Schwinn IC8: 30 + 5 / 1min',      s:30,  d:60, u:5,  e:180}
+  {n:'Profi: 100W + 40W / 1min',        s:100, d:60, u:40, e:180}
 ];
 
 /* ======================= Zustand ======================= */
@@ -551,6 +580,15 @@ const PAT = {
   brFactor:40, fev1src:'norm', vo2maxMode:'m30', vtMethod:'min',
   prot:{s:100,d:60,u:20,e:180,n:'Hobby: 100W + 20W / 1min'}
 };
+
+// Protokollvorlagen liegen im Browser und sind bearbeitbar. Beim ersten Start
+// werden die Standardvorlagen übernommen.
+function loadProtocols(){
+  const a=load('spiro.protocols');
+  if(Array.isArray(a) && a.length) return a;
+  return DEFAULT_PROTOCOLS.map(p=>Object.assign({},p));
+}
+function saveProtocols(a){ store('spiro.protocols', a); }
 
 const $ = (id)=>document.getElementById(id);
 const num = (v)=> (v===''||v===null||v===undefined||!isFinite(v)) ? null : +v;
@@ -1697,21 +1735,57 @@ function importText(text, fname){
   return {ok, bad, sep, dec, fname};
 }
 
+// Eine gespeicherte Sitzung ersetzt den gesamten Inhalt, CSV-Dateien werden angehängt.
+function importSession(txt, name){
+  const o = JSON.parse(txt);
+  if(!o || !Array.isArray(o.samples) || !o.samples.length) throw new Error('keine Messdaten enthalten');
+  if(S.samples.length) snapshot('Sitzung laden: ' + name);
+  S.samples = o.samples;
+  S.bad = 0;
+  S.sn = o.sn || null;
+  S.ver = o.firmware || null;
+  S.vt1 = (o.vt1==null) ? null : o.vt1;
+  S.vt2 = (o.vt2==null) ? null : o.vt2;
+  S.loadFrom = (o.loadFrom==null) ? null : o.loadFrom;
+  S.loadTo = (o.loadTo==null) ? null : o.loadTo;
+  S.info = {};
+  if(o.patient){
+    Object.assign(PAT, o.patient);
+    PAT.prot = Object.assign({s:100,d:60,u:20,e:180,n:'eigene Werte'}, (o.patient.prot||{}));
+    store('spiro.patient', PAT);
+    fillPatientUI();
+  }
+  updDevInfo();
+  return {n:S.samples.length, app:o.app||null, datum:(o.patient&&o.patient.datum)||null};
+}
+
 $('fileIn').addEventListener('change', async (ev)=>{
   const files=[...ev.target.files];
   const log=$('importLog'); log.innerHTML='';
-  if(S.samples.length) snapshot('Import von ' + files.map(f=>f.name).join(', '));
-  for(const f of files){
-    const txt = await f.text();
-    const r = importText(txt, f.name);
-    const d=document.createElement('div');
-    d.className='hint' + (r.ok ? '' : ' warn');
-    d.innerHTML = `<b>${f.name}</b>: ${r.ok} Zeilen übernommen${r.bad?`, ${r.bad} verworfen`:''} · Trennzeichen <code>${r.sep}</code>, Dezimal${r.dec?'komma':'punkt'}`;
-    log.appendChild(d);
+  const add=(html, warn)=>{ const d=document.createElement('div'); d.className='hint'+(warn?' warn':''); d.innerHTML=html; log.appendChild(d); };
+
+  const sessions = files.filter(f=>/\.json$/i.test(f.name));
+  const csvs = files.filter(f=>!/\.json$/i.test(f.name));
+
+  if(sessions.length){
+    if(sessions.length>1 || csvs.length)
+      add('Eine gespeicherte Sitzung ersetzt den gesamten Inhalt und lässt sich nicht mit anderen Dateien kombinieren. Es wird nur <b>'+sessions[0].name+'</b> geladen.', true);
+    try{
+      const r = importSession(await sessions[0].text(), sessions[0].name);
+      add(`<b>${sessions[0].name}</b>: Sitzung geladen, ${r.n} Zeilen${r.datum?', Untersuchung vom '+r.datum.split('-').reverse().join('.'):''}${r.app?' · erstellt mit '+r.app:''}`);
+    }catch(e){
+      add('<b>'+sessions[0].name+'</b> konnte nicht gelesen werden: '+(e.message||e), true);
+    }
+  } else {
+    if(S.samples.length) snapshot('Import von ' + csvs.map(f=>f.name).join(', '));
+    for(const f of csvs){
+      const r = importText(await f.text(), f.name);
+      add(`<b>${f.name}</b>: ${r.ok} Zeilen übernommen${r.bad?`, ${r.bad} verworfen`:''} · Trennzeichen <code>${r.sep}</code>, Dezimal${r.dec?'komma':'punkt'}`, !r.ok);
+    }
+    S.samples.sort((a,b)=>a.t-b.t);
   }
   ev.target.value='';
-  S.samples.sort((a,b)=>a.t-b.t);
-  recalcAll(); autosave(); syncVtUI(); renderAll();
+  recalcAll(); autosave(); syncVtUI(); renderAll(); updLive();
 });
 
 function reconstructWatt(){
@@ -1823,10 +1897,25 @@ function renderAll(){
 }
 
 /* ======================= UI-Verdrahtung ======================= */
+const PAT_MAP=[['p_name','name'],['p_vname','vname'],['p_geb','geb'],['p_datum','datum'],
+  ['p_sex','sex'],['p_gr','gr'],['p_kg','kg'],['p_fev1','fev1']];
+const PAT_OPT=[['s_brfactor','brFactor',true],['s_fev1src','fev1src',false],['s_vo2max','vo2maxMode',false]];
+const PROT_FIELDS=[['pr_start','s'],['pr_dauer','d'],['pr_stufe','u'],['pr_erh','e']];
+
+// Setzt alle Eingabefelder aus PAT. Wird gebraucht, wenn sich PAT nicht durch
+// eine Eingabe ändert, sondern durch Probandenwahl oder Sitzungsimport.
+function fillPatientUI(){
+  PAT_MAP.forEach(([id,k])=> $(id).value = PAT[k]==null ? '' : PAT[k]);
+  PAT_OPT.forEach(([id,k])=> $(id).value = PAT[k]);
+  if(PAT.vtMethod) $('vtMethod').value = PAT.vtMethod;
+  PROT_FIELDS.forEach(([id,k])=> $(id).value = PAT.prot[k]);
+  $('pr_name').value = PAT.prot.n || '';
+  const idx = loadProtocols().findIndex(p=>p.n===PAT.prot.n);
+  $('pr_sel').value = idx>=0 ? String(idx) : '';
+}
+
 function bindPatient(){
-  const map=[['p_name','name'],['p_vname','vname'],['p_geb','geb'],['p_datum','datum'],
-    ['p_sex','sex'],['p_gr','gr'],['p_kg','kg'],['p_fev1','fev1']];
-  map.forEach(([id,k])=>{
+  PAT_MAP.forEach(([id,k])=>{
     const el=$(id);
     el.value = PAT[k]==null ? '' : PAT[k];
     el.addEventListener('input', ()=>{
@@ -1834,27 +1923,174 @@ function bindPatient(){
       store('spiro.patient', PAT); renderAll();
     });
   });
-  const opt=[['s_brfactor','brFactor',true],['s_fev1src','fev1src',false],['s_vo2max','vo2maxMode',false]];
-  opt.forEach(([id,k,isNum])=>{
+  PAT_OPT.forEach(([id,k,isNum])=>{
     const el=$(id); el.value=PAT[k];
     el.addEventListener('change', ()=>{ PAT[k]= isNum ? +el.value : el.value; store('spiro.patient', PAT); renderAll(); });
   });
 }
+
+/* ======================= Probandenliste ======================= */
+function loadPatients(){ const a=load('spiro.patients'); return Array.isArray(a) ? a : []; }
+function patLabel(p){
+  const n=[p.name,p.vname].filter(Boolean).join(', ') || 'ohne Namen';
+  const g=p.geb ? ' · ' + p.geb.split('-').reverse().join('.') : '';
+  return n+g;
+}
+function renderPatientList(sel){
+  const el=$('pt_sel'), a=loadPatients();
+  el.textContent='';
+  const o0=document.createElement('option'); o0.value=''; o0.textContent='— kein Proband gewählt —';
+  el.appendChild(o0);
+  a.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=patLabel(p); el.appendChild(o); });
+  el.value = (sel==null) ? '' : String(sel);
+}
+function sameP(a,b){ return a.name===b.name && a.vname===b.vname && a.geb===b.geb; }
+function savePatient(){
+  if(!PAT.name && !PAT.vname){ $('pt_note').textContent='Bitte zuerst Name oder Vorname eintragen.'; return; }
+  const a=loadPatients();
+  const rec={ name:PAT.name, vname:PAT.vname, geb:PAT.geb, sex:PAT.sex, gr:PAT.gr, kg:PAT.kg,
+    fev1:PAT.fev1, prot:Object.assign({},PAT.prot), brFactor:PAT.brFactor, fev1src:PAT.fev1src,
+    vo2maxMode:PAT.vo2maxMode, vtMethod:PAT.vtMethod, updated:new Date().toISOString().slice(0,10) };
+  const i=a.findIndex(p=>sameP(p,rec));
+  if(i>=0) a[i]=rec; else a.push(rec);
+  a.sort((x,y)=> patLabel(x).localeCompare(patLabel(y),'de'));
+  store('spiro.patients', a);
+  renderPatientList(a.findIndex(p=>sameP(p,rec)));
+  $('pt_note').textContent = (i>=0 ? 'Proband aktualisiert: ' : 'Proband gespeichert: ') + patLabel(rec);
+}
+function selectPatient(){
+  const v=$('pt_sel').value;
+  if(v===''){ return; }
+  const p=loadPatients()[+v];
+  if(!p) return;
+  const datum=PAT.datum;                       // Untersuchungsdatum bleibt
+  Object.assign(PAT, p);
+  PAT.datum = datum;
+  PAT.prot = Object.assign({s:100,d:60,u:20,e:180,n:'eigene Werte'}, p.prot||{});
+  store('spiro.patient', PAT);
+  fillPatientUI(); renderAll();
+  $('pt_note').textContent = 'Geladen: ' + patLabel(p) + (p.updated ? ' (zuletzt gespeichert ' + p.updated.split('-').reverse().join('.') + ')' : '');
+}
+function deletePatient(){
+  const v=$('pt_sel').value;
+  if(v===''){ $('pt_note').textContent='Kein Proband gewählt.'; return; }
+  const a=loadPatients(), p=a[+v];
+  if(!p) return;
+  if(!confirm('Proband "'+patLabel(p)+'" aus der Liste entfernen? Messdaten sind davon nicht betroffen.')) return;
+  a.splice(+v,1); store('spiro.patients', a);
+  renderPatientList();
+  $('pt_note').textContent='Entfernt: ' + patLabel(p);
+}
+
+/* ======================= Neue Messung ======================= */
+function newMeasurement(){
+  if(S.samples.length && !confirm('Neue Messung beginnen? Alle Messwerte dieser Sitzung werden verworfen, die Probandendaten bleiben erhalten.')) return;
+  if(S.samples.length) snapshot('Neue Messung');
+  S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null;
+  S.loadFrom=null; S.loadTo=null; S.info={}; S.pendingAuto=null;
+  S.watt=0; S.autoStep=false; setPhase('idle');
+  PAT.datum = new Date().toISOString().slice(0,10);
+  $('p_datum').value = PAT.datum;
+  store('spiro.patient', PAT);
+  try{ localStorage.removeItem('spiro.session'); }catch(e){}
+  $('autoInfo').hidden=true; $('reconInfo').textContent=''; $('importLog').innerHTML='';
+  $('r_t0').value=''; $('r_t1').value='';
+  syncVtUI(); renderAll(); updLive();
+}
+function renderProtocolList(){
+  const sel=$('pr_sel'), a=loadProtocols();
+  sel.textContent='';
+  const o0=document.createElement('option'); o0.value=''; o0.textContent='— eigene Werte —';
+  sel.appendChild(o0);
+  a.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p.n; sel.appendChild(o); });
+  const idx = a.findIndex(p=>p.n===PAT.prot.n);
+  sel.value = idx>=0 ? String(idx) : '';
+}
 function bindProtocols(){
-  const sel=$('pr_sel');
-  PROTOCOLS.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p.n; sel.appendChild(o); });
-  const o=document.createElement('option'); o.value='x'; o.textContent='eigene Werte'; sel.appendChild(o);
-  const fields=[['pr_start','s'],['pr_dauer','d'],['pr_stufe','u'],['pr_erh','e']];
-  const apply=()=>{ fields.forEach(([id,k])=> $(id).value = PAT.prot[k]); };
-  const idx = PROTOCOLS.findIndex(p=>p.n===PAT.prot.n);
-  sel.value = idx>=0 ? idx : 'x';
-  apply();
-  sel.addEventListener('change', ()=>{
-    if(sel.value!=='x'){ const p=PROTOCOLS[+sel.value]; PAT.prot={s:p.s,d:p.d,u:p.u,e:p.e,n:p.n}; apply(); store('spiro.patient',PAT); }
+  renderProtocolList();
+  PROT_FIELDS.forEach(([id,k])=> $(id).value = PAT.prot[k]);
+  $('pr_name').value = PAT.prot.n || '';
+
+  $('pr_sel').addEventListener('change', ()=>{
+    const v=$('pr_sel').value;
+    if(v==='') return;
+    const p=loadProtocols()[+v];
+    if(!p) return;
+    PAT.prot = {s:p.s, d:p.d, u:p.u, e:p.e, n:p.n};
+    PROT_FIELDS.forEach(([id,k])=> $(id).value = PAT.prot[k]);
+    $('pr_name').value = p.n;
+    store('spiro.patient', PAT);
+    $('pr_note').textContent = 'Vorlage gewählt: ' + p.n;
+    prDelReset();
   });
-  fields.forEach(([id,k])=> $(id).addEventListener('input', ()=>{
-    PAT.prot[k]=num($(id).value)||0; PAT.prot.n='eigene Werte'; sel.value='x'; store('spiro.patient',PAT);
+
+  PROT_FIELDS.forEach(([id,k])=> $(id).addEventListener('input', ()=>{
+    PAT.prot[k] = num($(id).value) || 0;
+    store('spiro.patient', PAT);
+    // Auswahl nur halten, solange die Werte noch zur Vorlage passen
+    const a=loadProtocols(), i=a.findIndex(p=>p.n===PAT.prot.n);
+    const same = i>=0 && a[i].s===PAT.prot.s && a[i].d===PAT.prot.d && a[i].u===PAT.prot.u && a[i].e===PAT.prot.e;
+    $('pr_sel').value = same ? String(i) : '';
+    $('pr_note').textContent = same ? '' : 'Geändert gegenüber der Vorlage. Mit „Speichern" übernehmen.';
   }));
+
+  $('pr_name').addEventListener('input', ()=>{
+    PAT.prot.n = $('pr_name').value;
+    store('spiro.patient', PAT);
+  });
+}
+
+function saveProtocol(){
+  const name=($('pr_name').value||'').trim();
+  if(!name){ $('pr_note').textContent='Bitte eine Bezeichnung eintragen.'; return; }
+  PAT.prot.n = name;
+  const a=loadProtocols();
+  const rec={n:name, s:PAT.prot.s, d:PAT.prot.d, u:PAT.prot.u, e:PAT.prot.e};
+  const i=a.findIndex(p=>p.n===name);
+  if(i>=0) a[i]=rec; else a.push(rec);
+  saveProtocols(a); store('spiro.patient', PAT);
+  renderProtocolList();
+  $('pr_note').textContent = (i>=0 ? 'Vorlage überschrieben: ' : 'Vorlage angelegt: ') + name;
+}
+/* Welche Vorlage ist gemeint? Erst die Auswahl, sonst die Bezeichnung im Feld.
+   So lässt sich auch dann entfernen, wenn Werte geändert wurden und die
+   Auswahl deshalb auf „eigene Werte" gesprungen ist. */
+function targetProtocol(){
+  const a=loadProtocols(), v=$('pr_sel').value;
+  if(v!=='' && a[+v]) return {i:+v, p:a[+v], a:a};
+  const nm=($('pr_name').value||'').trim();
+  const i=a.findIndex(p=>p.n===nm);
+  return i>=0 ? {i:i, p:a[i], a:a} : null;
+}
+let prDelArm=0, prDelTimer=null;
+function prDelReset(){
+  prDelArm=0;
+  if(prDelTimer){ clearTimeout(prDelTimer); prDelTimer=null; }
+  $('btnPrDel').textContent='Entfernen';
+  $('btnPrDel').classList.remove('armed');
+}
+function deleteProtocol(){
+  const t=targetProtocol();
+  if(!t){ prDelReset(); $('pr_note').textContent='Keine Vorlage gewählt. Bitte oben eine Vorlage auswählen.'; return; }
+  if(!prDelArm){
+    prDelArm=1;
+    $('btnPrDel').textContent='Wirklich entfernen?';
+    $('btnPrDel').classList.add('armed');
+    $('pr_note').textContent='„'+t.p.n+'" wird entfernt. Zum Bestätigen noch einmal tippen, sonst abwarten.';
+    prDelTimer=setTimeout(()=>{ prDelReset(); $('pr_note').textContent='Abgebrochen, nichts entfernt.'; }, 6000);
+    return;
+  }
+  prDelReset();
+  t.a.splice(t.i,1); saveProtocols(t.a);
+  renderProtocolList();
+  $('pr_note').textContent='Entfernt: '+t.p.n+'. Die aktuellen Werte bleiben eingetragen.';
+}
+function addDefaultProtocols(){
+  const a=loadProtocols();
+  let n=0;
+  DEFAULT_PROTOCOLS.forEach(d=>{ if(!a.some(p=>p.n===d.n)){ a.push(Object.assign({},d)); n++; } });
+  saveProtocols(a); renderProtocolList();
+  $('pr_note').textContent = n ? (n+' Standardvorlage(n) ergänzt.') : 'Alle Standardvorlagen sind bereits vorhanden.';
 }
 
 document.querySelectorAll('nav button').forEach(b=>{
@@ -1914,13 +2150,13 @@ function updReconEcho(){
 }
 $('r_t0').addEventListener('input', updReconEcho);
 $('r_t1').addEventListener('input', updReconEcho);
-$('btnClear').addEventListener('click', ()=>{
-  if(!confirm('Alle Messwerte dieser Sitzung löschen?')) return;
-  snapshot('Daten löschen');
-  S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null; S.loadFrom=null; S.loadTo=null;
-  try{ localStorage.removeItem('spiro.session'); }catch(e){}
-  syncVtUI(); renderAll(); updLive();
-});
+$('btnNew').addEventListener('click', newMeasurement);
+$('btnPtSave').addEventListener('click', savePatient);
+$('btnPtDel').addEventListener('click', deletePatient);
+$('btnPrSave').addEventListener('click', saveProtocol);
+$('btnPrDel').addEventListener('click', deleteProtocol);
+$('btnPrDefaults').addEventListener('click', addDefaultProtocols);
+$('pt_sel').addEventListener('change', selectPatient);
 
 /* ======================= Start ======================= */
 (function init(){
@@ -1930,7 +2166,7 @@ $('btnClear').addEventListener('click', ()=>{
   const p=load('spiro.patient'); if(p) Object.assign(PAT, p, {prot:Object.assign(PAT.prot, p.prot||{})});
   if(!PAT.datum) PAT.datum = new Date().toISOString().slice(0,10);
   if(PAT.vtMethod) $('vtMethod').value = PAT.vtMethod;
-  bindPatient(); bindProtocols();
+  bindPatient(); bindProtocols(); renderPatientList();
   setPhase('idle'); setConn(false,'getrennt');
   if(!navigator.bluetooth) note('Kein Web Bluetooth in diesem Browser. Der CSV-Import funktioniert trotzdem.', true);
   const saved=load('spiro.session');
