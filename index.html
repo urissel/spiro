@@ -141,12 +141,13 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
       </div>
       <div style="flex:0 0 auto"><label class="f">&nbsp;</label>
         <div class="btnrow">
-          <button class="btn sec" id="btnPtSave">Übernehmen</button>
-          <button class="btn sec" id="btnPtDel">Entfernen</button>
+          <button class="btn sec" id="btnPtLast">Letzten Probanden laden</button>
+          <button class="btn sec" id="btnPtSave">Stammdaten hinzufügen</button>
+          <button class="btn sec" id="btnPtDel">Proband entfernen</button>
         </div>
       </div>
     </div>
-    <p class="muted" id="pt_note" style="margin:8px 0 0">Gespeichert werden Name, Geburtsdatum, Geschlecht, Größe, Gewicht, FEV1, Protokoll und die Einstellungen — nicht die Messwerte.</p>
+    <p class="muted" id="pt_note" style="margin:8px 0 0">Beim Start sind die Stammdaten leer. Oben einen Probanden auswählen oder „Letzten Probanden laden". Neue Stammdaten unten eintragen und mit „Stammdaten hinzufügen" in die Liste aufnehmen. Gespeichert werden Name, Geburtsdatum, Geschlecht, Größe, Gewicht, FEV1, Protokoll und die Einstellungen — nicht die Messwerte.</p>
   </div>
 
   <div class="panel">
@@ -184,7 +185,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
         <label class="f" for="s_vo2max">VO2max als</label>
         <select id="s_vo2max">
           <option value="m30">30-s-Mittel (VO2kg30s)</option>
-          <option value="peak">Momentanwert (wie Excel)</option>
+          <option value="peak">Momentanwert</option>
         </select>
       </div>
     </div>
@@ -530,7 +531,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V2.2 · 17.12.2026';
+const APP_VERSION = 'V2.3 · 17.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1955,37 +1956,65 @@ function savePatient(){
   if(i>=0) a[i]=rec; else a.push(rec);
   a.sort((x,y)=> patLabel(x).localeCompare(patLabel(y),'de'));
   store('spiro.patients', a);
+  store('spiro.last', rec); updLastBtn();
   renderPatientList(a.findIndex(p=>sameP(p,rec)));
-  $('pt_note').textContent = (i>=0 ? 'Proband aktualisiert: ' : 'Proband gespeichert: ') + patLabel(rec);
+  $('pt_note').textContent = (i>=0 ? 'Proband aktualisiert: ' : 'Stammdaten in die Liste aufgenommen: ') + patLabel(rec);
 }
-function selectPatient(){
-  const v=$('pt_sel').value;
-  if(v===''){ return; }
-  const p=loadPatients()[+v];
-  if(!p) return;
-  const datum=PAT.datum;                       // Untersuchungsdatum bleibt
+/* Einen gespeicherten Probanden in die Stammdaten übernehmen. Das
+   Untersuchungsdatum bleibt stehen, es gehört zur Messung, nicht zur Person. */
+function applyPatient(p){
+  const datum=PAT.datum;
   Object.assign(PAT, p);
   PAT.datum = datum;
   PAT.prot = Object.assign({s:100,d:60,u:20,e:180,n:'eigene Werte'}, p.prot||{});
   store('spiro.patient', PAT);
-  fillPatientUI(); renderAll();
+  store('spiro.last', p);
+  fillPatientUI(); renderAll(); updLastBtn();
+}
+/* „Letzter Proband" ist der zuletzt aus der Liste geladene oder in die Liste
+   aufgenommene — nicht irgendein halb ausgefülltes Formular. */
+function lastPatient(){ const p=load('spiro.last'); return (p && (p.name||p.vname)) ? p : null; }
+function updLastBtn(){
+  const p=lastPatient(), b=$('btnPtLast');
+  b.disabled = !p;
+  b.title = p ? ('Zuletzt verwendet: ' + patLabel(p)) : 'Noch kein Proband gespeichert';
+}
+function loadLastPatient(){
+  const p=lastPatient();
+  if(!p){ $('pt_note').textContent='Es ist noch kein Proband gespeichert.'; return; }
+  applyPatient(p);
+  const a=loadPatients(), i=a.findIndex(x=>sameP(x,p));
+  renderPatientList(i>=0 ? i : null);
+  $('pt_note').textContent = 'Letzter Proband geladen: ' + patLabel(p);
+}
+function selectPatient(){
+  const v=$('pt_sel').value;
+  if(v===''){ return; }
+  armReset('btnPtDel','Proband entfernen');
+  const p=loadPatients()[+v];
+  if(!p) return;
+  applyPatient(p);
   $('pt_note').textContent = 'Geladen: ' + patLabel(p) + (p.updated ? ' (zuletzt gespeichert ' + p.updated.split('-').reverse().join('.') + ')' : '');
 }
 function deletePatient(){
   const v=$('pt_sel').value;
-  if(v===''){ $('pt_note').textContent='Kein Proband gewählt.'; return; }
+  if(v===''){ armReset('btnPtDel','Proband entfernen');
+    $('pt_note').textContent='Kein Proband gewählt. Bitte oben einen Probanden auswählen.'; return; }
   const a=loadPatients(), p=a[+v];
   if(!p) return;
-  if(!confirm('Proband "'+patLabel(p)+'" aus der Liste entfernen? Messdaten sind davon nicht betroffen.')) return;
+  if(!armCheck('btnPtDel','Proband entfernen','Wirklich entfernen?','pt_note',
+      '„'+patLabel(p)+'" wird aus der Liste entfernt. Die Stammdaten im Formular und die Messwerte bleiben. Zum Bestätigen noch einmal tippen, sonst abwarten.')) return;
   a.splice(+v,1); store('spiro.patients', a);
   renderPatientList();
-  $('pt_note').textContent='Entfernt: ' + patLabel(p);
+  $('pt_note').textContent='Aus der Liste entfernt: ' + patLabel(p);
 }
 
 /* ======================= Neue Messung ======================= */
 function newMeasurement(){
-  if(S.samples.length && !confirm('Neue Messung beginnen? Alle Messwerte dieser Sitzung werden verworfen, die Probandendaten bleiben erhalten.')) return;
-  if(S.samples.length) snapshot('Neue Messung');
+  if(S.samples.length){
+    if(!armCheck('btnNew','Neue Messung','Wirklich neu beginnen?',null,null)) return;
+    snapshot('Neue Messung');
+  }
   S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null;
   S.loadFrom=null; S.loadTo=null; S.info={}; S.pendingAuto=null;
   S.watt=0; S.autoStep=false; setPhase('idle');
@@ -2062,25 +2091,30 @@ function targetProtocol(){
   const i=a.findIndex(p=>p.n===nm);
   return i>=0 ? {i:i, p:a[i], a:a} : null;
 }
-let prDelArm=0, prDelTimer=null;
-function prDelReset(){
-  prDelArm=0;
-  if(prDelTimer){ clearTimeout(prDelTimer); prDelTimer=null; }
-  $('btnPrDel').textContent='Entfernen';
-  $('btnPrDel').classList.remove('armed');
+/* Zweistufige Bestätigung direkt auf der Schaltfläche. Ein Systemdialog über
+   confirm() wird auf Android nicht zuverlässig angezeigt. */
+const ARM={};
+function armReset(id, label){
+  const a=ARM[id];
+  if(a && a.t) clearTimeout(a.t);
+  ARM[id]=null;
+  const b=$(id); if(b){ b.textContent=label; b.classList.remove('armed'); }
 }
+function armCheck(id, label, armLabel, noteId, msg){
+  if(ARM[id]){ armReset(id,label); return true; }            // zweiter Druck
+  const b=$(id);
+  b.textContent=armLabel; b.classList.add('armed');
+  if(noteId) $(noteId).textContent=msg;
+  ARM[id]={ t:setTimeout(()=>{ armReset(id,label);
+    if(noteId) $(noteId).textContent='Abgebrochen, nichts geändert.'; }, 6000) };
+  return false;                                              // erster Druck
+}
+function prDelReset(){ armReset('btnPrDel','Entfernen'); }
 function deleteProtocol(){
   const t=targetProtocol();
   if(!t){ prDelReset(); $('pr_note').textContent='Keine Vorlage gewählt. Bitte oben eine Vorlage auswählen.'; return; }
-  if(!prDelArm){
-    prDelArm=1;
-    $('btnPrDel').textContent='Wirklich entfernen?';
-    $('btnPrDel').classList.add('armed');
-    $('pr_note').textContent='„'+t.p.n+'" wird entfernt. Zum Bestätigen noch einmal tippen, sonst abwarten.';
-    prDelTimer=setTimeout(()=>{ prDelReset(); $('pr_note').textContent='Abgebrochen, nichts entfernt.'; }, 6000);
-    return;
-  }
-  prDelReset();
+  if(!armCheck('btnPrDel','Entfernen','Wirklich entfernen?','pr_note',
+      '„'+t.p.n+'" wird entfernt. Zum Bestätigen noch einmal tippen, sonst abwarten.')) return;
   t.a.splice(t.i,1); saveProtocols(t.a);
   renderProtocolList();
   $('pr_note').textContent='Entfernt: '+t.p.n+'. Die aktuellen Werte bleiben eingetragen.';
@@ -2151,6 +2185,7 @@ function updReconEcho(){
 $('r_t0').addEventListener('input', updReconEcho);
 $('r_t1').addEventListener('input', updReconEcho);
 $('btnNew').addEventListener('click', newMeasurement);
+$('btnPtLast').addEventListener('click', loadLastPatient);
 $('btnPtSave').addEventListener('click', savePatient);
 $('btnPtDel').addEventListener('click', deletePatient);
 $('btnPrSave').addEventListener('click', saveProtocol);
@@ -2163,15 +2198,25 @@ $('pt_sel').addEventListener('change', selectPatient);
   $('appVer').textContent = APP_VERSION;
   $('infoVer').textContent = APP_VERSION;
   const th=load('spiro.theme'); if(th) document.documentElement.setAttribute('data-theme', th);
-  const p=load('spiro.patient'); if(p) Object.assign(PAT, p, {prot:Object.assign(PAT.prot, p.prot||{})});
-  if(!PAT.datum) PAT.datum = new Date().toISOString().slice(0,10);
+  // Die Stammdaten starten leer, damit nicht versehentlich mit den Daten des
+  // Vorgängers gemessen wird. Einstellungen und Protokoll bleiben erhalten,
+  // sie gehören zum Gerät und nicht zur Person.
+  const p=load('spiro.patient');
+  if(p){
+    ['brFactor','fev1src','vo2maxMode','vtMethod'].forEach(k=>{ if(p[k]!=null) PAT[k]=p[k]; });
+    if(p.prot) PAT.prot = Object.assign(PAT.prot, p.prot);
+    if(!load('spiro.last') && (p.name||p.vname)) store('spiro.last', p);   // aus älteren Versionen
+  }
+  PAT.datum = new Date().toISOString().slice(0,10);
   if(PAT.vtMethod) $('vtMethod').value = PAT.vtMethod;
-  bindPatient(); bindProtocols(); renderPatientList();
+  bindPatient(); bindProtocols(); renderPatientList(); updLastBtn();
   setPhase('idle'); setConn(false,'getrennt');
   if(!navigator.bluetooth) note('Kein Web Bluetooth in diesem Browser. Der CSV-Import funktioniert trotzdem.', true);
   const saved=load('spiro.session');
   if(saved && saved.samples && saved.samples.length){
-    $('importLog').innerHTML = `<div class="hint">Es liegt eine gespeicherte Sitzung mit ${saved.samples.length} Zeilen vom ${new Date(saved.t).toLocaleString('de-DE')} vor.</div>`;
+    const lp=lastPatient();
+    $('importLog').innerHTML = `<div class="hint">Es liegt eine gespeicherte Sitzung mit ${saved.samples.length} Zeilen vom ${new Date(saved.t).toLocaleString('de-DE')} vor.`
+      + (lp ? ` Die Stammdaten dazu über „Letzten Probanden laden" im Reiter Proband holen.` : ``) + `</div>`;
   }
   renderAll();
 })();
