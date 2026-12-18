@@ -411,12 +411,18 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
   </div>
 
   <div class="panel">
-    <h2>Leistung aus Protokoll rekonstruieren</h2>
-    <p class="muted">Für Messungen von der SD-Karte, in denen keine Watt-Spalte enthalten ist.</p>
+    <h2>Messbereich festlegen</h2>
+    <p class="muted">Schneidet die Aufwärmphase und den Nachlauf weg und legt fest, welcher Abschnitt als Belastung gilt. Die protokollierten Leistungsdaten bleiben dabei unverändert.</p>
     <div class="flexrow">
       <div><label class="f" for="r_t0">Belastungsbeginn</label><input type="text" id="r_t0" placeholder="17:31 · 17.31 · 1051" inputmode="decimal" autocomplete="off"></div>
-      <div><label class="f" for="r_t1">Belastungsende</label><input type="text" id="r_t1" placeholder="28:55 · 28.55 · 1735" inputmode="decimal" autocomplete="off"></div>
-      <div style="flex:0 0 auto"><label class="f">&nbsp;</label><button class="btn" id="btnRecon">Übernehmen</button></div>
+      <div><label class="f" for="r_t1">Belastungsende</label><input type="text" id="r_t1" placeholder="Beginn der Erholung" inputmode="decimal" autocomplete="off"></div>
+      <div><label class="f" for="r_t2">Aufzeichnungsende</label><input type="text" id="r_t2" placeholder="letzte verwertbare Zeile" inputmode="decimal" autocomplete="off"></div>
+      <div style="flex:0 0 auto"><label class="f">&nbsp;</label>
+        <div class="btnrow">
+          <button class="btn sec" id="btnRangeAuto">Aus den Ereignissen</button>
+          <button class="btn" id="btnRecon">Übernehmen</button>
+        </div>
+      </div>
     </div>
     <p class="muted" id="r_echo" style="margin:8px 0 0">Minuten und Sekunden mit Doppelpunkt, Punkt oder Komma trennen. Eine Zahl ohne Trenner gilt als Sekunden.</p>
     <div class="btnrow" style="margin-top:10px">
@@ -426,15 +432,19 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
       </label>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="r_trimEnd" style="width:20px;height:20px;min-height:0;flex:0 0 auto">
-        auch die Erholungsphase nach dem Ende verwerfen
+        Daten nach dem Aufzeichnungsende verwerfen
       </label>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="r_zero" checked style="width:20px;height:20px;min-height:0;flex:0 0 auto">
         Zeitachse auf den Beginn nullen (nur zusammen mit Verwerfen)
       </label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="r_watt" style="width:20px;height:20px;min-height:0;flex:0 0 auto">
+        fehlende Leistung aus dem Protokoll ergänzen
+      </label>
     </div>
     <p class="muted" id="reconInfo" style="margin:8px 0 0"></p>
-    <p class="muted">Verworfene Zeilen sind aus dieser Sitzung entfernt, die CSV-Datei auf der SD-Karte bleibt unverändert. Ohne Ruhephase entfällt die Prüfung des RER in Ruhe.</p>
+    <p class="muted">Verworfene Zeilen sind aus dieser Sitzung entfernt, die CSV-Datei auf der SD-Karte bleibt unverändert. Ohne Ruhephase entfällt die Prüfung des RER in Ruhe. Das Ergänzen der Leistung ist nur für Aufzeichnungen von der SD-Karte gedacht, die keine Watt-Spalte enthalten: vorhandene Werte werden nie überschrieben, und die Erholungsphase wird nicht weiter hochgezählt.</p>
   </div>
 
   <div class="panel">
@@ -531,7 +541,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V2.3 · 17.12.2026';
+const APP_VERSION = 'V2.5 · 18.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -573,6 +583,8 @@ const S = {
   vt1: null, vt2: null,
   loadFrom: null, loadTo: null,
   pendingAuto: null,     // Ereignis, das der nächsten Messzeile zugeordnet wird
+  pendingLoadFrom: false, // der Belastungsbeginn gehört auf die nächste Messzeile
+  pendingLoadTo: false,   // das Belastungsende gehört auf die vorige Messzeile
   info: {}               // weitere Felder aus der Infozeile des Geräts
 };
 
@@ -758,6 +770,9 @@ function attachLive(s){
   s.watt = (S.phase==='run'||S.phase==='hold') ? S.watt : (S.phase==='recovery' ? 0 : null);
   s.phase = S.phase;
   if(S.pendingAuto){ s.auto = S.pendingAuto; S.pendingAuto = null; }
+  // Beim Druck auf Start gibt es die erste Lastzeile noch nicht. Der
+  // Belastungsbeginn ist deren Zeit, nicht die der letzten Ruhezeile.
+  if(S.pendingLoadFrom){ S.loadFrom = s.t; S.pendingLoadFrom = false; }
   s.d = derive(s);
   S.samples.push(s);
   if(S.samples.length % 10 === 0) autosave();
@@ -860,7 +875,8 @@ function startTest(){
   S.autoStep = true;
   S.stageStart = Date.now();
   S.t0 = Date.now();
-  if(S.samples.length) S.loadFrom = S.samples[S.samples.length-1].t;
+  S.pendingLoadFrom = true;
+  S.loadTo = null;
   S.pendingAuto = 'Start ' + S.watt + ' W';
   $('m_watt').value = S.watt;
   setPhase('run');
@@ -880,6 +896,8 @@ function halten(){
 function erholung(){
   S.loadTo = S.samples.length ? S.samples[S.samples.length-1].t : null;
   S.watt = 0; S.autoStep = false; S.stageDur = PAT.prot.e; S.stageStart = Date.now();
+  // Die Belastung endet mit der letzten Zeile vor der Erholung.
+  if(S.samples.length) S.loadTo = S.samples[S.samples.length-1].t;
   S.pendingAuto = 'Erholung';
   $('m_watt').value = 0;
   setPhase('recovery');
@@ -1451,6 +1469,16 @@ function evalSet(){
   const [a] = loadRange();
   return S.samples.slice(a);
 }
+// Nur die Belastung, ohne Erholung. Die Spitzenwerte von RER, VEmin und AF
+// gehören hierher: ein RER von 1,3 in der Erholung ist normal und sagt nichts
+// über die Mitarbeit aus. Die VO2max darf dagegen knapp in die Erholung
+// hineinreichen, weil das Plateau oft erst dort endet.
+function loadSet(){
+  const ES=evalSet();
+  if(S.loadTo==null) return ES;
+  const sub=ES.filter(s=>s.t<=S.loadTo);
+  return sub.length ? sub : ES;
+}
 function vo2maxMeasured(){
   const ES = evalSet();
   if(PAT.vo2maxMode==='m30'){
@@ -1464,7 +1492,7 @@ function renderResults(){
   const tb=$('resTab').querySelector('tbody'); tb.innerHTML='';
   const n=norms(), A=age(), W=PAT.kg;
   if(!S.samples.length){ tb.innerHTML='<tr><td class="l" colspan="5">Keine Messdaten.</td></tr>'; renderCrit(); renderPlaus(); return; }
-  const ES = evalSet();
+  const ES = evalSet(), LS = loadSet();
   const [la0, lb0] = loadRange();
   const vo2rel = vo2maxMeasured();
   const vo2abs = (vo2rel&&W) ? vo2rel*W : maxOf(ES, s=>s.vo2);
@@ -1473,11 +1501,11 @@ function renderResults(){
     ['VO₂max absolut', vo2abs, n?n.vo2shipAbs:null, 'ml/min', 0],
     ['O₂-Puls max', maxOf(ES,s=>s.d.o2p), n?n.o2puls:null, 'ml/HF', 2],
     ['HF max', maxOf(ES,s=>s.bpm), n?n.hfmax:null, '1/min', 0],
-    ['VEmin max', maxOf(ES,s=>s.ve), n?n.vemax:null, 'l/min', 1],
-    ['AF max', maxOf(ES,s=>s.bf), n?n.afmax:null, '1/min', 1],
+    ['VEmin max (Belastung)', maxOf(LS,s=>s.ve), n?n.vemax:null, 'l/min', 1],
+    ['AF max (Belastung)', maxOf(LS,s=>s.bf), n?n.afmax:null, '1/min', 1],
     ['Leistung max', maxOf(ES,s=>s.watt), n?n.pmax:null, 'W', 0],
-    ['RER max', maxOf(ES,s=>s.d.rer), null, '', 2],
-    ['Atemreserve min', minOf(ES,s=>s.d.br), null, '%', 0],
+    ['RER max (Belastung)', maxOf(LS,s=>s.d.rer), null, '', 2],
+    ['Atemreserve min (Belastung)', minOf(LS,s=>s.d.br), null, '%', 0],
     ['EQ-CO₂ Nadir (Belastung)', minOf(S.samples.slice(la0,lb0+1), s=>s.d.eqco2), null, '', 1],
     ['EVC max (Gerät)', maxOf(ES,s=>s.evcmax), null, 'L', 2],
     ['FEV1 max (Gerät)', maxOf(ES,s=>s.evc1smax), n?n.fev1:null, 'L/s', 2],
@@ -1512,10 +1540,11 @@ function renderCrit(){
   if(!S.samples.length) return;
   const n=norms();
   const ES=evalSet();
-  const rerMax=maxOf(ES,s=>s.d.rer);
+  const LS=loadSet();
+  const rerMax=maxOf(LS,s=>s.d.rer);
   const hfMax=maxOf(ES,s=>s.bpm);
   const lacMax=maxOf(S.samples,s=>s.lac);
-  const brMin=minOf(ES,s=>s.d.br);
+  const brMin=minOf(LS,s=>s.d.br);
   // Beurteilt wird das Minimum (Nadir) während der Belastung, nicht das Maximum:
   // gegen Ende und in der Erholung steigt EQ-CO2 immer an.
   const [la,lb]=loadRange();
@@ -1541,6 +1570,7 @@ function renderPlaus(){
   if(!S.samples.length){ host.innerHTML='<p class="muted">Keine Messdaten.</p>'; return; }
   const out=[];
   const [a,b]=loadRange();
+  const LSp=loadSet();
   // RER in Ruhe: die letzte Minute VOR dem Belastungsbeginn, nicht der Aufzeichnungsanfang
   const rest = a>0 ? S.samples.slice(Math.max(0, a-12), a) : [];
   const rerRest = rest.map(s=>s.d.rer).filter(v=>v!=null&&isFinite(v)&&v>0);
@@ -1550,9 +1580,12 @@ function renderPlaus(){
   } else {
     out.push(['Ruhephase nicht auswertbar', false, 'vor dem Belastungsbeginn liegen keine verwertbaren Zeilen, der RER in Ruhe entfällt']);
   }
-  // Neunerregel VE/Watt
-  const w0=S.samples[a], w1=S.samples[b];
-  if(w0&&w1&&w0.watt!=null&&w1.watt!=null&&w1.watt>w0.watt){
+  // Neunerregel VE/Watt. Der Belastungsbeginn kann auf einer Zeile ohne
+  // Leistungseintrag liegen; gesucht ist die erste Zeile MIT Leistung und
+  // die Zeile mit der höchsten Leistung, nicht einfach die Randzeilen.
+  const inLoad=S.samples.slice(a, b+1).filter(s=>s.watt!=null);
+  const w0=inLoad[0], w1=inLoad.length ? inLoad.reduce((m,s)=>s.watt>m.watt?s:m) : null;
+  if(w0&&w1&&w1.watt>w0.watt){
     const dve=(maxOf(S.samples,s=>s.ve)||0)-(w0.ve||0);
     const dw=w1.watt-w0.watt;
     const per25=dve/dw*25;
@@ -1563,6 +1596,21 @@ function renderPlaus(){
   } else {
     out.push(['Leistungsdaten fehlen', false, 'ohne Watt-Spalte keine Prüfung von VE/Watt und VO₂/Watt möglich']);
   }
+  // Atemfrequenz gegen das gemessene Atemzugvolumen. AF und EVC stammen aus
+  // verschiedenen Zweigen der Firmware: AF aus 60000/DurationVE, EVC aus dem
+  // integrierten Fluss. Laufen beide auseinander, hat die Atemzugerkennung
+  // zu oft ausgelöst. Die AF ist dann zu hoch, und über den O2-Korrekturfaktor
+  // fällt auch die VO2 etwas zu niedrig aus.
+  const afRows = LSp.filter(s=>s.bf>10 && s.evc>0.5 && s.ve>5);
+  if(afRows.length){
+    const q = s => s.bf / (s.ve/s.evc);
+    const worst = afRows.reduce((m,s)=> q(s)>q(m) ? s : m);
+    out.push([`AF gegen VE/EVC: Faktor ${fmt(q(worst),2)} bei ${mmss(worst.t)}`, q(worst)<1.3,
+      'über 1,3 zählt die Atemzugerkennung zu oft; AF zu hoch, VO₂ dadurch etwas zu niedrig']);
+  }
+  const afMax = maxOf(LSp, s=>s.bf);
+  if(afMax!=null) out.push([`AF max ${fmt(afMax,0)} 1/min`, afMax<=60,
+    'über 60 je Minute ist bei Erwachsenen kaum erreichbar und spricht für Doppelzählungen']);
   // O2-Sensor
   const o2in = maxOf(S.samples, s=>s.o2in);
   if(o2in!=null) out.push([`inO₂ ${fmt(o2in,2)} %`, o2in>20, 'unter 20 % deutet auf einen erschöpften O₂-Sensor']);
@@ -1573,6 +1621,21 @@ function renderPlaus(){
     const n=+S.info.FLIM;
     out.push([`Flussgrenze ${n}× überschritten`, n===0,
       n===0 ? 'kein Messwert über 8,1 L/s' : 'FEV1 und EVC sind dann zu klein, Normwert verwenden']);
+  }
+  // Ab Firmware V4.2: galt die Flussgrenze für genau den Atemzug, aus dem
+  // EVC1smax stammt? Dann ist dieser FEV1-Wert als Referenz unbrauchbar.
+  if(S.info && S.info.FEV1LIM!=null){
+    const lim = +S.info.FEV1LIM === 1;
+    out.push([`FEV1-Atemzug ${lim ? 'über' : 'unter'} der Flussgrenze`, !lim,
+      lim ? 'dieser FEV1-Wert ist zu klein, für die Atemreserve den Normwert verwenden'
+          : 'der Atemzug mit dem höchsten EVC1s blieb unter der Flussgrenze']);
+  }
+  // Ab Firmware V4.2: kürzester erkannter Atemzyklus. Fällt er unter 700 ms,
+  // hat die Atemzugerkennung geteilt; 500 ms ist die eingebaute Untergrenze.
+  if(S.info && S.info.BRMIN!=null){
+    const b=+S.info.BRMIN;
+    if(isFinite(b) && b>0 && b<90000) out.push([`kürzester Atemzyklus ${b} ms`, b>=700,
+      'unter 700 ms entspricht über 85 Atemzügen je Minute und spricht für geteilte Atemzüge']);
   }
   if(S.info && S.info.GAPMAX!=null){
     const g=+S.info.GAPMAX;
@@ -1668,7 +1731,11 @@ $('dataTab').addEventListener('change', (ev)=>{
 
 /* ======================= CSV ======================= */
 function dlFile(name, text, mime){
-  const blob=new Blob(['﻿'+text], {type:(mime||'text/csv')+';charset=utf-8'});
+  // Das BOM braucht nur Excel beim CSV-Import. In JSON ist es ein Fehler:
+  // strenge Parser lehnen die Datei damit ab.
+  const typ = mime || 'text/csv';
+  const bom = /csv|text\/plain/i.test(typ) ? '\ufeff' : '';
+  const blob=new Blob([bom+text], {type:typ+';charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download=name;
   document.body.appendChild(a); a.click();
@@ -1705,7 +1772,7 @@ function exportFull(){
 }
 function exportJson(){
   if(!S.samples.length) return alert('Keine Daten.');
-  const out={ version:1, app:APP_VERSION, patient:PAT, sn:S.sn, firmware:S.ver, vt1:S.vt1, vt2:S.vt2,
+  const out={ version:1, app:APP_VERSION, patient:PAT, sn:S.sn, firmware:S.ver, info:S.info, vt1:S.vt1, vt2:S.vt2,
     loadFrom:S.loadFrom, loadTo:S.loadTo,
     samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
       o.watt=s.watt; o.rrS=s.rrS; o.rrD=s.rrD; o.lac=s.lac; o.note=s.note; o.auto=s.auto; o.phase=s.phase; return o; }) };
@@ -1749,7 +1816,7 @@ function importSession(txt, name){
   S.vt2 = (o.vt2==null) ? null : o.vt2;
   S.loadFrom = (o.loadFrom==null) ? null : o.loadFrom;
   S.loadTo = (o.loadTo==null) ? null : o.loadTo;
-  S.info = {};
+  S.info = (o.info && typeof o.info==='object') ? Object.assign({}, o.info) : {};
   if(o.patient){
     Object.assign(PAT, o.patient);
     PAT.prot = Object.assign({s:100,d:60,u:20,e:180,n:'eigene Werte'}, (o.patient.prot||{}));
@@ -1787,55 +1854,117 @@ $('fileIn').addEventListener('change', async (ev)=>{
   }
   ev.target.value='';
   recalcAll(); autosave(); syncVtUI(); renderAll(); updLive();
+  // Beginn und Ende gleich vorschlagen, wenn die Daten Ereignisse mitbringen
+  if(!parseMMSS($('r_t0').value)) fillRangeFields(true);
 });
 
-function reconstructWatt(){
-  let t0=parseMMSS($('r_t0').value), t1=parseMMSS($('r_t1').value);
-  if(t0===null){ $('reconInfo').textContent='Belastungsbeginn fehlt.'; return; }
+/* Beginn und Ende aus den Ereignissen der Spalte Bemerkung ableiten.
+   „Start" markiert die erste Laststufe, „Erholung" die erste Zeile danach,
+   „Stopp" das Ende der verwertbaren Aufzeichnung. Fehlen die Einträge, wird
+   auf die Phasen und zur Not auf die Leistungsspalte zurückgegriffen. */
+function detectRange(){
+  const A=S.samples;
+  if(!A.length) return null;
+  const has=(s,w)=> new RegExp('(^|· )'+w).test(s.auto||'');
+  let i0=A.findIndex(s=>has(s,'Start'));
+  if(i0<0) i0=A.findIndex(s=>s.phase==='run'||s.phase==='hold');
+  if(i0<0) i0=A.findIndex(s=>s.watt!=null && s.watt>0);
+  if(i0<0) return null;
+
+  // Ende der Belastung: die Zeile VOR dem Erholungseintrag
+  let i1=A.findIndex((s,i)=> i>i0 && has(s,'Erholung'));
+  if(i1>0) i1=i1-1;
+  if(i1<0){ for(let i=A.length-1;i>i0;i--){ if(A[i].phase==='run'||A[i].phase==='hold'){ i1=i; break; } } }
+  if(i1<0){ for(let i=A.length-1;i>i0;i--){ if(A[i].watt!=null && A[i].watt>0){ i1=i; break; } } }
+
+  // Ende der Aufzeichnung: der Stopp-Eintrag, sonst die letzte Zeile
+  let i2=A.findIndex((s,i)=> i>i0 && has(s,'Stopp'));
+  if(i2<0) i2=A.length-1;
+
+  return { t0:A[i0].t, t1:(i1>i0?A[i1].t:null), t2:(A[i2].t>A[i0].t?A[i2].t:null) };
+}
+function fillRangeFields(quiet){
+  const r=detectRange();
+  if(!r){ if(!quiet) $('reconInfo').textContent='In den Daten stehen keine Ereignisse, aus denen sich der Bereich ableiten lässt.'; return false; }
+  $('r_t0').value = mmss(r.t0);
+  $('r_t1').value = r.t1!=null ? mmss(r.t1) : '';
+  $('r_t2').value = r.t2!=null ? mmss(r.t2) : '';
+  updReconEcho();
+  if(!quiet) $('reconInfo').textContent = 'Vorschlag aus den Ereignissen übernommen. Zeiten lassen sich von Hand ändern.';
+  return true;
+}
+
+function applyRange(){
   if(!S.samples.length){ $('reconInfo').textContent='Keine Daten geladen.'; return; }
-  const p=PAT.prot;
-  const trim=$('r_trim').checked, trimEnd=$('r_trimEnd').checked, zero=$('r_zero').checked;
+  let t0=parseMMSS($('r_t0').value), t1=parseMMSS($('r_t1').value), t2=parseMMSS($('r_t2').value);
+  if(t0===null){ $('reconInfo').textContent='Belastungsbeginn fehlt.'; return; }
+  if(t1!==null && t1<=t0){ $('reconInfo').textContent='Das Belastungsende liegt vor dem Beginn.'; return; }
+  if(t2!==null && t2<t0){ $('reconInfo').textContent='Das Aufzeichnungsende liegt vor dem Beginn.'; return; }
+  if(t1!==null && t2!==null && t2<t1){ $('reconInfo').textContent='Das Aufzeichnungsende liegt vor dem Belastungsende.'; return; }
+  const trim=$('r_trim').checked, trimEnd=$('r_trimEnd').checked,
+        zero=$('r_zero').checked, fillW=$('r_watt').checked;
+
+  // Erst prüfen, dann ändern: ein leerer Datensatz soll gar nicht entstehen
+  let keep=S.samples;
+  if(trim) keep=keep.filter(s=>s.t>=t0);
+  if(trimEnd && t2!==null) keep=keep.filter(s=>s.t<=t2);
+  if(!keep.length){ $('reconInfo').textContent='Mit diesen Zeiten bliebe keine Zeile übrig. Bitte prüfen.'; return; }
+
   const nBefore=S.samples.length;
-  snapshot(trim||trimEnd ? 'Zuschneiden und Leistung setzen' : 'Leistung setzen');
+  snapshot((trim||trimEnd) ? 'Messbereich zuschneiden' : 'Messbereich setzen');
+  S.samples=keep;
+  const cut=nBefore-S.samples.length;
 
-  // 1. Zuschneiden
-  if(trim) S.samples = S.samples.filter(s=>s.t >= t0);
-  if(trimEnd && t1!==null) S.samples = S.samples.filter(s=>s.t <= t1);
-  const cut = nBefore - S.samples.length;
-  if(!S.samples.length){ $('reconInfo').textContent='Alle Zeilen würden wegfallen. Zeiten prüfen.'; return; }
-
-  // 2. Zeitachse nullen (nur sinnvoll, wenn davor verworfen wurde)
+  // Zeitachse nullen, nur sinnvoll wenn davor verworfen wurde
   let shift=0;
-  if(trim && zero){ shift=t0; S.samples.forEach(s=>s.t-=shift); t0-=shift; if(t1!==null) t1-=shift; }
-
-  // 3. Leistung und Ereignisse je Stufe setzen
-  let n=0, lastStep=-1;
-  S.samples.forEach(s=>{
-    s.auto = (s.auto||'').split(' · ').filter(x=>x && !/^(Start|Stufe|Erholung|Stopp)/.test(x)).join(' · ');
-    const add=(txt)=>{ s.auto = s.auto ? txt+' · '+s.auto : txt; };
-    if(s.t < t0){ s.watt=null; return; }
-    if(t1!==null && s.t > t1){
-      s.watt = 0;
-      if(lastStep!==-2){ add('Erholung'); lastStep=-2; }
-      return;
-    }
-    const step=Math.floor((s.t-t0)/p.d);
-    s.watt = p.s + step*p.u;
-    if(step!==lastStep){ add(step===0 ? ('Start '+s.watt+' W') : ('Stufe '+s.watt+' W')); lastStep=step; }
-    n++;
-  });
-  const last=S.samples[S.samples.length-1];
-  if(last) last.auto = last.auto ? last.auto+' · Stopp' : 'Stopp';
+  if(trim && zero){
+    shift=t0; S.samples.forEach(s=>s.t-=shift);
+    t0-=shift; if(t1!==null) t1-=shift; if(t2!==null) t2-=shift;
+    $('r_t0').value=mmss(t0);
+    if(t1!==null) $('r_t1').value=mmss(t1);
+    if(t2!==null) $('r_t2').value=mmss(t2);
+  }
 
   S.loadFrom=t0; S.loadTo=(t1!==null?t1:null);
-  // Schwellenmarker können durch das Zuschneiden verrutschen
-  if(trim){ S.vt1=null; S.vt2=null; }
 
-  const wmax=maxOf(S.samples,s=>s.watt);
-  const parts=[`${n} Zeilen mit Leistung versehen, Maximum ${fmt(wmax,0)} W (Protokoll: ${p.s} W + ${p.u} W je ${p.d} s).`];
-  if(cut) parts.push(`${cut} Zeilen verworfen.`);
+  // Leistung nur ergänzen, wenn ausdrücklich gewünscht und nichts vorhanden ist
+  let wattMsg='';
+  if(fillW){
+    if(t1===null){
+      wattMsg='Zum Ergänzen der Leistung wird das Belastungsende gebraucht.';
+    } else {
+      const inLoad=S.samples.filter(s=>s.t>=t0 && s.t<=t1);
+      if(inLoad.some(s=>s.watt!=null)){
+        wattMsg='Leistungsdaten sind bereits vorhanden, es wurde nichts ergänzt.';
+      } else {
+        const p=PAT.prot; let n=0, lastStep=-1;
+        S.samples.forEach(s=>{
+          if(s.t<t0 || s.watt!=null) return;
+          if(s.t>t1){ s.watt=0; return; }                 // Erholung: 0 W, nicht weiter hochzählen
+          const step=Math.floor((s.t-t0)/p.d);
+          s.watt=p.s+step*p.u; n++;
+          if(step!==lastStep){
+            const txt=(step===0?'Start ':'Stufe ')+s.watt+' W';
+            if(!/(^|· )(Start|Stufe)/.test(s.auto||'')) s.auto = s.auto ? txt+' · '+s.auto : txt;
+            lastStep=step;
+          }
+        });
+        wattMsg=`${n} Zeilen mit Leistung ergänzt, Maximum ${fmt(maxOf(S.samples,s=>s.watt),0)} W (Protokoll: ${p.s} W + ${p.u} W je ${p.d} s).`;
+      }
+    }
+  }
+
+  // Schwellenmarker können durch das Zuschneiden verrutschen
+  if(cut){ S.vt1=null; S.vt2=null; }
+
+  const parts=[];
+  parts.push(`Belastung ${mmss(t0)} bis ${t1!==null?mmss(t1):'Ende'}.`);
+  if(cut) parts.push(`${cut} Zeilen verworfen, ${S.samples.length} verbleiben.`);
+  else parts.push('Keine Zeilen verworfen.');
   if(shift) parts.push(`Zeitachse um ${mmss(shift)} verschoben.`);
-  $('reconInfo').textContent = parts.join(' ');
+  if(wattMsg) parts.push(wattMsg);
+  if(cut) parts.push('Schwellen zurückgesetzt.');
+  $('reconInfo').textContent=parts.join(' ');
   recalcAll(); syncVtUI(); autosave(); renderAll();
 }
 
@@ -2017,13 +2146,14 @@ function newMeasurement(){
   }
   S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null;
   S.loadFrom=null; S.loadTo=null; S.info={}; S.pendingAuto=null;
+  S.pendingLoadFrom=false; S.pendingLoadTo=false;
   S.watt=0; S.autoStep=false; setPhase('idle');
   PAT.datum = new Date().toISOString().slice(0,10);
   $('p_datum').value = PAT.datum;
   store('spiro.patient', PAT);
   try{ localStorage.removeItem('spiro.session'); }catch(e){}
   $('autoInfo').hidden=true; $('reconInfo').textContent=''; $('importLog').innerHTML='';
-  $('r_t0').value=''; $('r_t1').value='';
+  $('r_t0').value=''; $('r_t1').value=''; $('r_t2').value=''; updReconEcho();
   syncVtUI(); renderAll(); updLive();
 }
 function renderProtocolList(){
@@ -2170,20 +2300,23 @@ $('btnExpFull').addEventListener('click', exportFull);
 $('btnExpJson').addEventListener('click', exportJson);
 $('btnRestore').addEventListener('click', restore);
 $('btnUndo').addEventListener('click', undo);
-$('btnRecon').addEventListener('click', reconstructWatt);
+$('btnRecon').addEventListener('click', applyRange);
+$('btnRangeAuto').addEventListener('click', ()=>fillRangeFields(false));
 // Verstandene Zeiten sofort zurückmelden, damit die Trennerfrage sichtbar geklärt ist
 function updReconEcho(){
-  const a=parseMMSS($('r_t0').value), b=parseMMSS($('r_t1').value);
+  const a=parseMMSS($('r_t0').value), b=parseMMSS($('r_t1').value), c=parseMMSS($('r_t2').value);
   const p=[];
   if(a!==null) p.push('Beginn '+mmss(a));
-  if(b!==null) p.push('Ende '+mmss(b));
-  if(a!==null && b!==null && b>a) p.push('Dauer '+mmss(b-a));
+  if(b!==null) p.push('Belastungsende '+mmss(b));
+  if(c!==null) p.push('Aufzeichnungsende '+mmss(c));
+  if(a!==null && b!==null && b>a) p.push('Belastungsdauer '+mmss(b-a));
   $('r_echo').textContent = p.length
     ? 'Verstanden als: ' + p.join(' · ')
     : 'Minuten und Sekunden mit Doppelpunkt, Punkt oder Komma trennen. Eine Zahl ohne Trenner gilt als Sekunden.';
 }
 $('r_t0').addEventListener('input', updReconEcho);
 $('r_t1').addEventListener('input', updReconEcho);
+$('r_t2').addEventListener('input', updReconEcho);
 $('btnNew').addEventListener('click', newMeasurement);
 $('btnPtLast').addEventListener('click', loadLastPatient);
 $('btnPtSave').addEventListener('click', savePatient);
