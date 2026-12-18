@@ -541,7 +541,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V2.8 · 18.12.2026';
+const APP_VERSION = 'V2.9 · 18.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1640,11 +1640,13 @@ function renderPlaus(){
   // Ab Firmware V4.2: wie oft die Flussintegration länger als 50 ms pausierte.
   // Jede solche Lücke wird als 35 ms verbucht, das Volumen fehlt dann.
   if(S.info && S.info.GAPOVER!=null){
-    const n=+S.info.GAPOVER, tot=+(S.info.GAPTOTAL||0);
+    // Ab V4.6 zählt die Firmware nur Lücken während einer Ausatmung, weil nur
+    // dort Volumen verloren geht. GAPBREATH ist die passende Bezugsgröße.
+    const n=+S.info.GAPOVER, tot=+(S.info.GAPBREATH || S.info.GAPTOTAL || 0);
     const pct = tot>0 ? 100*n/tot : null;
-    out.push([`Messlücken über 50 ms: ${n}${pct!=null?' von '+tot+' ('+fmt(pct,1)+' %)':''}`,
+    out.push([`Messlücken über 50 ms während der Ausatmung: ${n}${pct!=null?' von '+tot+' ('+fmt(pct,1)+' %)':''}`,
       pct!=null ? pct<0.5 : n<50,
-      'jede Lücke wird als 35 ms verbucht; einzelne fallen nicht ins Gewicht, über 0,5 % der Messungen schon']);
+      'jede Lücke wird als 35 ms verbucht, das Volumen fehlt dann; über 0,5 % der Messungen während einer Ausatmung wird es relevant']);
   }
   if(S.info && S.info.BLOCKMAX!=null){
     const b=+S.info.BLOCKMAX;
