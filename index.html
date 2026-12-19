@@ -11,6 +11,8 @@
   --warn:#b4531a; --bad:#b32d2d; --ok:#17794a;
   --vt1:#c98a00; --vt2:#b32d2d;
   --c1:#0b6fa4; --c2:#b32d2d; --c3:#17794a; --c4:#8a4fbd; --c5:#b4531a; --c6:#0f8a8a;
+  /* Feste Kennfarben: dieselbe Größe hat in jeder Grafik dieselbe Farbe */
+  --cWatt:#dba800; --cCO2:#cc5500; --cHF:#c0202a; --cRER:#4f5760;
   --radius:10px;
 }
 @media (prefers-color-scheme: dark){
@@ -20,6 +22,7 @@
     --warn:#e0944f; --bad:#f0736d; --ok:#4cc38a;
     --vt1:#e5b23c; --vt2:#f0736d;
     --c1:#4aa8dd; --c2:#f0736d; --c3:#4cc38a; --c4:#b48ae8; --c5:#e0944f; --c6:#49c5c5;
+    --cWatt:#ffd83d; --cCO2:#ff8c3a; --cHF:#f0605a; --cRER:#9aa6b2;
   }
 }
 :root[data-theme="dark"]{
@@ -28,6 +31,7 @@
   --warn:#e0944f; --bad:#f0736d; --ok:#4cc38a;
   --vt1:#e5b23c; --vt2:#f0736d;
   --c1:#4aa8dd; --c2:#f0736d; --c3:#4cc38a; --c4:#b48ae8; --c5:#e0944f; --c6:#49c5c5;
+  --cWatt:#ffd83d; --cCO2:#ff8c3a; --cHF:#f0605a; --cRER:#9aa6b2;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -92,6 +96,26 @@ td.l,th.l{text-align:left}
 svg.ch{display:block; width:100%; height:auto; touch-action:pan-y}
 .legend{display:flex; gap:12px; flex-wrap:wrap; padding:2px 8px 6px; font-size:12px; color:var(--txt2)}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+/* Wassermann als 9-Felder-Tafel: drei Spalten, auf schmalen Geräten weniger */
+.grid9{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+@media (max-width:1100px){ .grid9{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:700px){ .grid9{grid-template-columns:1fr} }
+.grid9 .chartbox{margin-bottom:0; cursor:zoom-in}
+.grid9 .chartbox h4{font-size:12px; margin-bottom:0}
+.grid9 .legend{font-size:11px; gap:8px; padding:0 6px 4px}
+.grid9 .chnote{display:none}
+.chnote{margin:0 0 6px; padding:0 8px; font-size:12px; color:var(--txt2)}
+/* Kennwerte unter den Schwellenreglern */
+.vtinfo{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+.vtinfo div{flex:1 1 90px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:8px; padding:6px 8px; min-width:90px}
+.vtinfo b{display:block; font-size:17px; font-weight:600; line-height:1.2}
+.vtinfo span{font-size:11px; color:var(--txt2)}
+/* Vollbild einer einzelnen Grafik */
+.chartov{position:fixed; inset:0; z-index:200; background:var(--bg); overflow:auto; padding:12px}
+.chartov .chartbox{margin:0}
+.chartov .ovclose{position:fixed; top:14px; right:16px; z-index:1; width:44px; height:44px;
+  min-height:0; padding:0; font-size:22px; line-height:1}
 .bar{height:12px; background:var(--panel2); border:1px solid var(--line); border-radius:6px; overflow:hidden}
 .bar>div{height:100%; background:var(--accent); width:0%; transition:width .4s linear}
 .muted{color:var(--txt2); font-size:13px}
@@ -142,12 +166,14 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
       <div style="flex:0 0 auto"><label class="f">&nbsp;</label>
         <div class="btnrow">
           <button class="btn sec" id="btnPtLast">Letzten Probanden laden</button>
-          <button class="btn sec" id="btnPtSave">Stammdaten hinzufügen</button>
+          <button class="btn sec" id="btnPtSave">Proband hinzufügen</button>
           <button class="btn sec" id="btnPtDel">Proband entfernen</button>
+          <button class="btn sec" id="btnPtMeas">Weitere Messung</button>
+          <button class="btn sec" id="btnPtNew">Neuer Proband</button>
         </div>
       </div>
     </div>
-    <p class="muted" id="pt_note" style="margin:8px 0 0">Beim Start sind die Stammdaten leer. Oben einen Probanden auswählen oder „Letzten Probanden laden". Neue Stammdaten unten eintragen und mit „Stammdaten hinzufügen" in die Liste aufnehmen. Gespeichert werden Name, Geburtsdatum, Geschlecht, Größe, Gewicht, FEV1, Protokoll und die Einstellungen — nicht die Messwerte.</p>
+    <p class="muted" id="pt_note" style="margin:8px 0 0">Beim Start sind die Stammdaten leer. Oben einen Probanden auswählen oder „Letzten Probanden laden". Neue Stammdaten unten eintragen und mit „Proband hinzufügen" in die Liste aufnehmen. „Weitere Messung" verwirft die Messwerte und behält den Probanden, „Neuer Proband" verwirft beides. Gespeichert werden Name, Geburtsdatum, Geschlecht, Größe, Gewicht, FEV1, Protokoll und die Einstellungen — nicht die Messwerte.</p>
   </div>
 
   <div class="panel">
@@ -226,7 +252,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     </div>
     <p class="muted" id="pr_note" style="margin:10px 0 0">„Speichern" legt unter der eingetragenen Bezeichnung eine neue Vorlage an oder überschreibt die gleichnamige.</p>
     <div class="btnrow" style="margin-top:10px">
-      <button class="btn sec" id="btnPrDefaults">Fehlende Standardvorlagen ergänzen</button>
+      <button class="btn sec" id="btnPrDefaults">Standardvorlagen wiederherstellen</button>
     </div>
   </div>
 </section>
@@ -343,23 +369,22 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
         <option value="1">Antippen setzt VT1</option>
         <option value="2">Antippen setzt VT2</option>
       </select>
+      <label for="vt_mrt" class="f" style="margin:0 0 0 6px;align-self:center">MRT (s)</label>
+      <input type="number" id="vt_mrt" min="0" max="120" step="5" value="30" style="width:90px">
     </div>
+    <p class="muted" style="margin:6px 0 0">MRT ist die mittlere physiologische Antwortzeit: Die Sauerstoffaufnahme folgt einer Laststeigerung erst verzögert. „Leistung − MRT" nennt deshalb die Leistung, die vor dieser Zeitspanne eingestellt war und zur gemessenen VO₂ gehört.</p>
     <div id="autoInfo" class="hint" hidden></div>
     <div class="grid g2" style="margin-top:12px">
       <div>
         <label class="f">VT1 (aerobe Schwelle) – <span id="vt1t">–</span></label>
         <div class="srow"><button class="btn sec" data-nudge="-1,1">−</button><input type="range" id="vt1r" min="0" max="0" value="0"><button class="btn sec" data-nudge="1,1">+</button></div>
+        <div id="vt1info" class="vtinfo"></div>
       </div>
       <div>
         <label class="f">VT2 (RCP, anaerobe Schwelle) – <span id="vt2t">–</span></label>
         <div class="srow"><button class="btn sec" data-nudge="-1,2">−</button><input type="range" id="vt2r" min="0" max="0" value="0"><button class="btn sec" data-nudge="1,2">+</button></div>
+        <div id="vt2info" class="vtinfo"></div>
       </div>
-    </div>
-  </div>
-  <div class="panel">
-    <h2>Werte an den Schwellen</h2>
-    <div class="scroll" style="max-height:none">
-      <table id="vtTab"><thead><tr><th class="l">Parameter</th><th>VT1</th><th>VT2</th><th>Maximum</th><th class="l">Einheit</th></tr></thead><tbody></tbody></table>
     </div>
   </div>
   <div class="panel">
@@ -369,6 +394,12 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     </div>
   </div>
   <div id="vtCharts"></div>
+  <div class="panel">
+    <h2>Werte an den Schwellen</h2>
+    <div class="scroll" style="max-height:none">
+      <table id="vtTab"><thead><tr><th class="l">Parameter</th><th>VT1</th><th>VT2</th><th>Maximum</th><th class="l">Einheit</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
 </section>
 
 <!-- ============ ERGEBNISSE ============ -->
@@ -504,7 +535,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
   <div class="panel">
     <h2>Grenze der Flussmessung</h2>
     <p class="muted">Die 20-mm-Venturidüse misst bis etwa <b>8,1 L/s</b>, der Differenzdrucksensor bis 266 Pa. Beim Ruheatmen und auch unter maximaler Belastung bleiben die Spitzenflüsse darunter — die Daten der Ergometrie sind davon also nicht betroffen.</p>
-    <p class="muted">Eine <b>forcierte Expiration</b> überschreitet die Grenze bei Trainierten dagegen kurzzeitig. Schon eine kurze Überschreitung lässt das integrierte Volumen zu klein ausfallen, FEV1 und EVC werden dann unterschätzt. Deshalb ist der Normwert aus der Formel die Voreinstellung, und auf den gemessenen Wert wird nur bei belegter Messqualität umgestellt. Der Vergleich der Quellen steht auf der Seite „Proband“.</p>
+    <p class="muted">Eine <b>forcierte Exspiration</b> überschreitet die Grenze bei Trainierten dagegen kurzzeitig. Schon eine kurze Überschreitung lässt das integrierte Volumen zu klein ausfallen, FEV1 und EVC werden dann unterschätzt. Deshalb ist der Normwert aus der Formel die Voreinstellung, und auf den gemessenen Wert wird nur bei belegter Messqualität umgestellt. Der Vergleich der Quellen steht auf der Seite „Proband“.</p>
   </div>
   <div class="panel">
     <h2>Kontraindikationen</h2>
@@ -541,7 +572,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V2.9 · 18.12.2026';
+const APP_VERSION = 'V3.3 · 19.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -590,7 +621,7 @@ const S = {
 
 const PAT = {
   name:'', vname:'', geb:'', datum:'', sex:'m', gr:null, kg:null, fev1:null,
-  brFactor:40, fev1src:'norm', vo2maxMode:'m30', vtMethod:'min',
+  brFactor:40, fev1src:'norm', vo2maxMode:'m30', vtMethod:'min', mrt:30,
   prot:{s:100,d:60,u:20,e:180,n:'Hobby: 100W + 20W / 1min'}
 };
 
@@ -692,7 +723,7 @@ function fev1Base(){
   else if(PAT.fev1src==='geraet'){ v=dev; src='Gerät'; }
   else { v=PAT.fev1; src='gemessen'; }
   // Ersatzkette: zuerst der Normwert, erst danach der Gerätewert, weil eine
-  // forcierte Expiration an der Flussgrenze des Venturi unterschätzt wird.
+  // forcierte Exspiration an der Flussgrenze des Venturi unterschätzt wird.
   if(!v && nrm){ v=nrm; src='Normwert (ersatzweise)'; }
   if(!v && dev){ v=dev; src='Gerät (ersatzweise)'; }
   fev1Used = v ? src : '–';
@@ -980,16 +1011,21 @@ function niceTicks(lo, hi, want){
 
 function chart(spec){
   const hasR = (spec.series||[]).some(s=>s.axis==='r');
-  const W=900, H=spec.h||300, P={t:14, r:hasR?78:20, b:40, l:62};
+  // Dritte Achse ganz rechts außen, für eine Größe mit eigener Skala neben
+  // der schon belegten rechten Achse. Braucht mehr Rand.
+  const hasR2 = (spec.series||[]).some(s=>s.axis==='r2');
+  const W=900, H=spec.h||300, P={t:14, r: hasR2?142:(hasR?78:20), b:40, l:62};
   const box=document.createElement('div'); box.className='chartbox';
   const title=document.createElement('h4'); title.textContent=spec.title; box.appendChild(title);
 
   const all=(spec.series||[]);
-  const left=all.filter(s=>s.axis!=='r'), right=all.filter(s=>s.axis==='r');
-  const xs=[], ysL=[], ysR=[];
+  const left=all.filter(s=>!s.axis||s.axis==='l'), right=all.filter(s=>s.axis==='r'),
+        r2s=all.filter(s=>s.axis==='r2');
+  const xs=[], ysL=[], ysR=[], ysR2=[];
   all.forEach(s=>s.pts.forEach(p=>{ if(p[0]!=null&&isFinite(p[0])) xs.push(p[0]); }));
   left.forEach(s=>s.pts.forEach(p=>{ if(p[1]!=null&&isFinite(p[1])) ysL.push(p[1]); }));
   right.forEach(s=>s.pts.forEach(p=>{ if(p[1]!=null&&isFinite(p[1])) ysR.push(p[1]); }));
+  r2s.forEach(s=>s.pts.forEach(p=>{ if(p[1]!=null&&isFinite(p[1])) ysR2.push(p[1]); }));
 
   if(!xs.length){
     const e=document.createElement('p'); e.className='muted'; e.style.padding='10px';
@@ -999,11 +1035,29 @@ function chart(spec){
     ? timeTicks(Math.min(...xs), Math.max(...xs), 6)
     : niceTicks(Math.min(...xs), Math.max(...xs), 5);
   const lt=niceTicks(spec.lMin!=null?spec.lMin:Math.min(...ysL,0), Math.max(...ysL,1), 5);
-  const rt=right.length?niceTicks(Math.min(...ysR), Math.max(...ysR), 5):null;
+  let rt=null;
+  if(right.length){
+    const d=spec.rDomain||[];
+    let lo = d[0]!=null ? d[0] : Math.min(...ysR);
+    let hi = d[1]!=null ? d[1] : Math.max(...ysR);
+    if(ysR.length){ lo=Math.min(lo, Math.min(...ysR)); hi=Math.max(hi, Math.max(...ysR)); }
+    rt = niceTicks(lo, hi, 5);
+  }
+  // r2Domain gibt den Bereich fest vor, etwa 0 bis 100 % für die Atemreserve.
+  // Liegen Messwerte außerhalb, wird der Bereich erweitert statt abzuschneiden.
+  let r2t=null;
+  if(r2s.length){
+    const d=spec.r2Domain||[];
+    let lo = d[0]!=null ? d[0] : (ysR2.length?Math.min(...ysR2):0);
+    let hi = d[1]!=null ? d[1] : (ysR2.length?Math.max(...ysR2):1);
+    if(ysR2.length){ lo=Math.min(lo, Math.min(...ysR2)); hi=Math.max(hi, Math.max(...ysR2)); }
+    r2t = niceTicks(lo, hi, 5);
+  }
 
   const X=(v)=>P.l+(v-xt.lo)/(xt.hi-xt.lo)*(W-P.l-P.r);
   const YL=(v)=>H-P.b-(v-lt.lo)/(lt.hi-lt.lo)*(H-P.t-P.b);
   const YR=(v)=>H-P.b-(v-rt.lo)/(rt.hi-rt.lo)*(H-P.t-P.b);
+  const YR2=(v)=>H-P.b-(v-r2t.lo)/(r2t.hi-r2t.lo)*(H-P.t-P.b);
 
   const ns='http://www.w3.org/2000/svg';
   const svg=document.createElementNS(ns,'svg');
@@ -1032,10 +1086,38 @@ function chart(spec){
     const t=mk('text',{x:W-P.r+6,y:y+4,'text-anchor':'start','font-size':11,fill:cTxt});
     t.textContent=(+v.toFixed(3)).toString().replace('.',','); svg.appendChild(t);
   });
+  if(r2t) r2t.ticks.forEach(v=>{
+    const y=YR2(v); if(y<P.t-1||y>H-P.b+1) return;
+    const t=mk('text',{x:W-70,y:y+4,'text-anchor':'start','font-size':11,fill:cTxt});
+    t.textContent=(+v.toFixed(3)).toString().replace('.',','); svg.appendChild(t);
+  });
   // Achsenbeschriftung
   if(spec.xLabel){ const t=mk('text',{x:(P.l+W-P.r)/2,y:H-4,'text-anchor':'middle','font-size':11,fill:cTxt}); t.textContent=spec.xLabel; svg.appendChild(t); }
-  if(spec.lLabel){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:cTxt,transform:`translate(13,${(P.t+H-P.b)/2}) rotate(-90)`}); t.textContent=spec.lLabel; svg.appendChild(t); }
-  if(spec.rLabel&&rt){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:cTxt,transform:`translate(${W-8},${(P.t+H-P.b)/2}) rotate(90)`}); t.textContent=spec.rLabel; svg.appendChild(t); }
+  // Eine Achse, die nur einen Graphen trägt, wird in dessen Farbe beschriftet.
+  // Teilen sich mehrere Graphen die Achse, bleibt die Beschriftung neutral.
+  const axisCol = ser => ser.length===1 ? (ser[0].color||cTxt) : cTxt;
+  if(spec.lLabel){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:axisCol(left),transform:`translate(13,${(P.t+H-P.b)/2}) rotate(-90)`}); t.textContent=spec.lLabel; svg.appendChild(t); }
+  if(spec.rLabel&&rt){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:axisCol(right),transform:`translate(${hasR2?W-100:W-8},${(P.t+H-P.b)/2}) rotate(90)`}); t.textContent=spec.rLabel; svg.appendChild(t); }
+  if(spec.r2Label&&r2t){ const t=mk('text',{x:0,y:0,'text-anchor':'middle','font-size':11,fill:axisCol(r2s),transform:`translate(${W-8},${(P.t+H-P.b)/2}) rotate(90)`}); t.textContent=spec.r2Label; svg.appendChild(t); }
+
+  // Hilfslinien in Datenkoordinaten der linken Achse, etwa Isoplethen
+  if((spec.guides||[]).length){
+    const clipId='clip'+Math.random().toString(36).slice(2,9);
+    const defs=mk('defs',{}), cp=mk('clipPath',{id:clipId});
+    cp.appendChild(mk('rect',{x:P.l,y:P.t,width:W-P.l-P.r,height:H-P.t-P.b}));
+    defs.appendChild(cp); svg.appendChild(defs);
+    const g=mk('g',{'clip-path':`url(#${clipId})`});
+    spec.guides.forEach(gu=>{
+      g.appendChild(mk('line',{x1:X(gu.x1),y1:YL(gu.y1),x2:X(gu.x2),y2:YL(gu.y2),
+        stroke:gu.color||cTxt,'stroke-width':1,opacity:.5,'stroke-dasharray':gu.dash||'5 4'}));
+      if(gu.label){
+        const t=mk('text',{x:X(gu.x2)-3,y:YL(gu.y2)-4,'text-anchor':'end','font-size':10,
+          fill:gu.color||cTxt,opacity:.8});
+        t.textContent=gu.label; g.appendChild(t);
+      }
+    });
+    svg.appendChild(g);
+  }
 
   // Marker (VT1/VT2)
   (spec.markers||[]).forEach(m=>{
@@ -1048,7 +1130,7 @@ function chart(spec){
 
   // Serien
   all.forEach(s=>{
-    const Y = (s.axis==='r') ? YR : YL;
+    const Y = (s.axis==='r') ? YR : (s.axis==='r2' ? YR2 : YL);
     if(s.type==='dot'){
       s.pts.forEach(p=>{ if(p[0]==null||p[1]==null||!isFinite(p[1])) return;
         svg.appendChild(mk('circle',{cx:X(p[0]),cy:Y(p[1]),r:s.r||2.4,fill:s.color,opacity:.85})); });
@@ -1088,10 +1170,13 @@ function chart(spec){
   const lg=document.createElement('div'); lg.className='legend';
   all.forEach(s=>{
     const sp=document.createElement('span');
-    sp.innerHTML = `<i style="background:${s.color}"></i>${s.name}${s.axis==='r'?' (rechts)':''}`;
+    sp.innerHTML = `<i style="background:${s.color}"></i>${s.name}${s.axis==='r'||s.axis==='r2'?' (rechts)':''}`;
     lg.appendChild(sp);
   });
   box.appendChild(lg);
+  if(spec.note){
+    const n=document.createElement('p'); n.className='chnote'; n.textContent=spec.note; box.appendChild(n);
+  }
   return box;
 }
 
@@ -1123,6 +1208,9 @@ function series(name, color, xf, yf, opt){
   return Object.assign({name, color, pts}, opt||{});
 }
 function c(n){ return getComputedStyle(document.documentElement).getPropertyValue('--c'+n).trim(); }
+// Kennfarben: Leistung dunkelgelb, CO2 dunkelorange, Herzfrequenz rot. Sie
+// gelten in jeder Grafik, damit eine Größe überall gleich aussieht.
+const cWatt=()=>c('Watt'), cCO2=()=>c('CO2'), cHF=()=>c('HF'), cRER=()=>c('RER');
 function vtMarkers(){
   const out=[];
   const css=getComputedStyle(document.documentElement);
@@ -1151,53 +1239,121 @@ function renderCharts(){
     : '';
   if(!S.samples.length){ host.innerHTML='<div class="panel"><p class="muted">Noch keine Daten. Gerät verbinden oder CSV von der SD-Karte laden.</p></div>'; return; }
   const M=vtMarkers();
-  const add=(spec)=>host.appendChild(chart(Object.assign({markers:M, onPick:pick}, spec)));
 
-  add({title:'Übersicht Spiroergometrie', mode:'time', xLabel:'Zeit', lLabel:'ml/kg/min · l/min', rLabel:'HF (1/min)',
+  // Übersicht bleibt über voller Breite
+  host.appendChild(chart(Object.assign({markers:M, onPick:pick}, {
+    title:'Übersicht Spiroergometrie', mode:'time', xLabel:'Zeit', lLabel:'ml/kg/min · l/min', rLabel:'HF (1/min)',
     series:[
       series('VO₂ rel', c(1), T, s=>s.d.vo2rel),
-      series('VCO₂ rel', c(2), T, s=>s.d.vco2rel),
+      series('VCO₂ rel', cCO2(), T, s=>s.d.vco2rel),
       series('VEmin', c(3), T, s=>s.ve),
-      series('HF', c(5), T, s=>s.bpm, {axis:'r'})
-    ]});
+      series('HF', cHF(), T, s=>s.bpm, {axis:'r'})
+    ]})));
 
-  add({title:'Wassermann 1: VEmin, Leistung, Laktat über Zeit', mode:'time', xLabel:'Zeit', lLabel:'VEmin (l/min)', rLabel:'W · mmol/l',
-    series:[
-      series('VEmin', c(1), T, s=>s.ve),
-      series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false}),
-      series('Laktat', c(2), T, s=>s.lac, {axis:'r', type:'dot', r:4, sm:false})
-    ]});
+  // Isoplethen für Wassermann 7: Linien gleicher Atemfrequenz, VT = VEmin / AF.
+  // Enden im Datenbereich, damit die Beschriftung sichtbar bleibt.
+  const veMax = Math.max(1, ...v.map(s=>s.ve||0));
+  const vtMax = Math.max(0.1, ...v.map(s=>(s.d&&s.d.azv)||0));
+  const evcMax = Math.max(0, ...v.map(s=>s.evcmax||0));
+  const iso = [20,30,40,50,60].map(f=>{
+    const xEnd = Math.min(veMax, vtMax*f);
+    return {x1:0, y1:0, x2:xEnd, y2:xEnd/f, label:f+'/min'};
+  });
+  if(evcMax>0) iso.push({x1:0, y1:evcMax, x2:veMax, y2:evcMax, label:'EVCmax', dash:'2 3'});
 
-  add({title:'Wassermann 2: O₂-Puls und HF über Zeit', mode:'time', xLabel:'Zeit', lLabel:'O₂-Puls (ml/HF)', rLabel:'HF (1/min)',
-    series:[ series('O₂-Puls', c(1), T, s=>s.d.o2p), series('HF', c(2), T, s=>s.bpm, {axis:'r'}) ]});
+  const panels = [
+    {title:'Wassermann 1: VEmin, Leistung, Laktat und Atemreserve', mode:'time', xLabel:'Zeit',
+     lLabel:'VEmin (l/min)', rLabel:'W · mmol/l', r2Label:'Atemreserve (%)', r2Domain:[0,100],
+     series:[
+       series('VEmin', c(1), T, s=>s.ve),
+       series('Leistung', cWatt(), T, s=>s.watt, {axis:'r', sm:false}),
+       series('Laktat', c(2), T, s=>s.lac, {axis:'r', type:'dot', r:4, sm:false}),
+       series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r2'})
+     ],
+     note:'Die rechte Außenachse zeigt die Atemreserve fest von 0 bis 100 %. Berührt die Kurve die Nulllinie, ist die Reserve ausgeschöpft. Negative Werte erweitern die Achse nach unten, damit nichts abgeschnitten wird.'},
 
-  add({title:'Wassermann 3: VO₂ und VCO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'L/min', rLabel:'Leistung (W)',
-    series:[
-      series('VO₂', c(1), T, s=>s.d.vo2abs),
-      series('VCO₂', c(2), T, s=>s.d.vco2abs),
-      series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false})
-    ]});
+    {title:'Wassermann 2: O₂-Puls und HF über Zeit', mode:'time', xLabel:'Zeit', lLabel:'O₂-Puls (ml/HF)', rLabel:'HF (1/min)',
+     series:[ series('O₂-Puls', c(1), T, s=>s.d.o2p), series('HF', cHF(), T, s=>s.bpm, {axis:'r'}) ]},
 
-  add({title:'Wassermann 4: VEmin über VCO₂', mode:'num', xLabel:'VCO₂ (L/min)', lLabel:'VEmin (l/min)', markers:[],
-    series:[ series('VEmin', c(1), s=>s.d.vco2abs, s=>s.ve, {type:'dot', r:2.6}) ]});
+    {title:'Wassermann 3: VO₂ und VCO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'L/min', rLabel:'Leistung (W)',
+     series:[
+       series('VO₂', c(1), T, s=>s.d.vo2abs),
+       series('VCO₂', cCO2(), T, s=>s.d.vco2abs),
+       series('Leistung', cWatt(), T, s=>s.watt, {axis:'r', sm:false})
+     ]},
 
-  add({title:'Wassermann 5: VCO₂ und HF über VO₂ (V-Slope)', mode:'num', xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)', rLabel:'HF (1/min)', markers:[],
-    series:[
-      series('VCO₂', c(1), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.6}),
-      series('HF', c(2), s=>s.d.vo2abs, s=>s.bpm, {axis:'r', type:'dot', r:2.2})
-    ]});
+    {title:'Wassermann 4: VEmin über VCO₂', mode:'num', xLabel:'VCO₂ (L/min)', lLabel:'VEmin (l/min)', markers:[],
+     series:[ series('VEmin', c(1), s=>s.d.vco2abs, s=>s.ve, {type:'dot', r:2.6}) ]},
 
-  add({title:'Wassermann 6: EQ-O₂ und EQ-CO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'Atemäquivalent',
-    series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', c(2), T, s=>s.d.eqco2) ]});
+    {title:'Wassermann 5: VCO₂ und HF über VO₂ (V-Slope)', mode:'num', xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)', rLabel:'HF (1/min)', markers:[],
+     series:[
+       series('VCO₂', cCO2(), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.6}),
+       series('HF', cHF(), s=>s.d.vo2abs, s=>s.bpm, {axis:'r', type:'dot', r:2.2})
+     ]},
 
-  add({title:'Wassermann 7: Atemzugvolumen über VEmin', mode:'num', xLabel:'VEmin (l/min)', lLabel:'AZV (L)', markers:[],
-    series:[ series('AZV', c(1), s=>s.ve, s=>s.d.azv, {type:'dot', r:2.6}) ]});
+    {title:'Wassermann 6: EQ-O₂ und EQ-CO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'Atemäquivalent',
+     series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', cCO2(), T, s=>s.d.eqco2) ]},
 
-  add({title:'Wassermann 8: RER und Atemreserve über Zeit', mode:'time', xLabel:'Zeit', lLabel:'RER', rLabel:'Atemreserve (%)',
-    series:[ series('RER', c(1), T, s=>s.d.rer), series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r'}) ]});
+    {title:'Wassermann 7: Atemzugvolumen über VEmin', mode:'num', xLabel:'VEmin (l/min)', lLabel:'VT (L)', markers:[],
+     guides: iso,
+     series:[ series('VT', c(1), s=>s.ve, s=>s.d.azv, {type:'dot', r:2.6}) ],
+     note:'Die Geraden sind Linien gleicher Atemfrequenz, VT = VEmin geteilt durch AF. Mit steigender Belastung wandern die Punkte nach rechts oben und über die Linien hinweg zu höheren Frequenzen. Flacht VT früh auf niedrigem Niveau ab, während VEmin weiter steigt, passt das zu einer eingeschränkten Atemzugtiefe; bleibt VT groß und steigt die Frequenz erst spät, eher zu einer Begrenzung des Flusses. Rechts unten, bei hoher Frequenz und kleinem VT, wächst der Totraumanteil und die Atemarbeit wird ineffizient. Orientierung, keine Diagnose.'},
 
-  add({title:'Wassermann 9: O₂ und CO₂ in der Ausatemluft', mode:'time', xLabel:'Zeit', lLabel:'outO₂ (%)', rLabel:'CO₂ (%)',
-    series:[ series('outO₂', c(1), T, s=>s.o2out), series('CO₂', c(2), T, s=>s.co2, {axis:'r'}) ]});
+    {title:'Wassermann 8: RER und Atemreserve über Zeit', mode:'time', xLabel:'Zeit', lLabel:'RER',
+     rLabel:'Atemreserve (%)', rDomain:[0,100],
+     series:[ series('RER', cRER(), T, s=>s.d.rer), series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r'}) ],
+     note:'Die Atemreserve ist fest von 0 bis 100 % skaliert, wie in Wassermann 1. Negative Werte erweitern die Achse nach unten.'},
+
+    {title:'Wassermann 9: O₂ und CO₂ in der Ausatemluft', mode:'time', xLabel:'Zeit', lLabel:'O₂ (%)', rLabel:'CO₂ (%)',
+     series:[ series('O₂', c(1), T, s=>s.o2out), series('CO₂', cCO2(), T, s=>s.co2, {axis:'r'}) ]}
+  ];
+
+  // 9-Felder-Tafel: die kleinen Grafiken reagieren nicht auf Antippen zum
+  // Setzen der Schwellen, sondern öffnen sich im Vollbild. Dort wird gepickt.
+  const grid=document.createElement('div'); grid.className='grid9';
+  panels.forEach(base=>{
+    const small = chart(Object.assign({markers:M}, base, {h:230}));
+    small.setAttribute('role','button'); small.setAttribute('tabindex','0');
+    small.title = 'Antippen zum Vergrößern';
+    const open = ()=>openChart(base);
+    small.addEventListener('click', open);
+    small.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
+    grid.appendChild(small);
+  });
+  host.appendChild(grid);
+}
+
+/* Eine einzelne Grafik bildschirmfüllend. Schließen über das Kreuz, einen Klick
+   neben die Grafik oder Esc. Beim Setzen einer Schwelle baut renderAll() den
+   Reiter neu auf; das Vollbild hängt an document.body und bleibt deshalb
+   stehen, wird aber mit frischen Markern neu gezeichnet. */
+function openChart(base){
+  const ov=document.createElement('div'); ov.className='chartov';
+  const close=document.createElement('button');
+  close.className='btn sec ovclose'; close.textContent='×';
+  close.setAttribute('aria-label','Grafik schließen');
+  const body=document.createElement('div');
+  let alive=true;
+  const draw=()=>{
+    if(!alive) return;
+    const availW=Math.max(320, ov.clientWidth-24);
+    const availH=Math.max(240, window.innerHeight-130);
+    const h=Math.round(Math.min(760, Math.max(300, 900*availH/availW)));
+    body.innerHTML='';
+    body.appendChild(chart(Object.assign({}, base,
+      {h, markers:vtMarkers(), onPick:(t)=>{ pick(t); draw(); }})));
+  };
+  const shut=()=>{ alive=false; ov.remove();
+    window.removeEventListener('resize', draw);
+    document.removeEventListener('keydown', esc); };
+  function esc(e){ if(e.key==='Escape') shut(); }
+  close.addEventListener('click', shut);
+  ov.addEventListener('click', e=>{ if(e.target===ov) shut(); });
+  window.addEventListener('resize', draw);
+  document.addEventListener('keydown', esc);
+  ov.appendChild(close); ov.appendChild(body);
+  document.body.appendChild(ov);
+  draw();
 }
 
 function renderLiveCharts(){
@@ -1205,11 +1361,29 @@ function renderLiveCharts(){
   if(S.samples.length<2) return;
   const M=vtMarkers();
   host.appendChild(chart({title:'VO₂ / VCO₂ / Leistung', mode:'time', h:220, xLabel:'Zeit', lLabel:'ml/kg/min', rLabel:'W', markers:M,
-    series:[ series('VO₂ rel', c(1), T, s=>s.d.vo2rel), series('VCO₂ rel', c(2), T, s=>s.d.vco2rel),
-             series('Leistung', c(5), T, s=>s.watt, {axis:'r', sm:false}) ]}));
+    series:[ series('VO₂ rel', c(1), T, s=>s.d.vo2rel), series('VCO₂ rel', cCO2(), T, s=>s.d.vco2rel),
+             series('Leistung', cWatt(), T, s=>s.watt, {axis:'r', sm:false}) ]}));
   host.appendChild(chart({title:'VEmin, HF und RER', mode:'time', h:220, xLabel:'Zeit', lLabel:'l/min · 1/min', rLabel:'RER', markers:M,
-    series:[ series('VEmin', c(3), T, s=>s.ve), series('HF', c(2), T, s=>s.bpm),
-             series('RER', c(4), T, s=>s.d.rer, {axis:'r'}) ]}));
+    series:[ series('VEmin', c(3), T, s=>s.ve), series('HF', cHF(), T, s=>s.bpm),
+             series('RER', cRER(), T, s=>s.d.rer, {axis:'r'}) ]}));
+}
+
+/* Marker an beliebiger x-Größe, nicht nur an der Zeit. */
+function vtMarkersAt(xf){
+  const out=[], css=getComputedStyle(document.documentElement);
+  if(S.vt1!=null && S.samples[S.vt1]) out.push({x:xf(S.samples[S.vt1]), label:'VT1', color:css.getPropertyValue('--vt1').trim()});
+  if(S.vt2!=null && S.samples[S.vt2]) out.push({x:xf(S.samples[S.vt2]), label:'VT2', color:css.getPropertyValue('--vt2').trim()});
+  return out;
+}
+function rawSeries(name, color, pts, opt){ return Object.assign({name, color, pts}, opt||{}); }
+/* Lineare Regression, gibt Steigung und Achsenabschnitt zurück. */
+function fitLine(pts){
+  const n=pts.length; if(n<2) return null;
+  let sx=0,sy=0,sxx=0,sxy=0;
+  pts.forEach(([x,y])=>{ sx+=x; sy+=y; sxx+=x*x; sxy+=x*y; });
+  const d=n*sxx-sx*sx; if(Math.abs(d)<1e-12) return null;
+  const m=(n*sxy-sx*sy)/d;
+  return {m, b:(sy-m*sx)/n};
 }
 
 function renderVtCharts(){
@@ -1218,9 +1392,142 @@ function renderVtCharts(){
   const M=vtMarkers();
   host.appendChild(chart({title:'EQ-O₂ und EQ-CO₂ (Minima markieren die Schwellen)', mode:'time', h:280,
     xLabel:'Zeit', lLabel:'Atemäquivalent', markers:M, onPick:pick,
-    series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', c(2), T, s=>s.d.eqco2) ]}));
-  host.appendChild(chart({title:'V-Slope: VCO₂ über VO₂', mode:'num', h:280, xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)',
-    series:[ series('VCO₂', c(1), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.8}) ]}));
+    series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', cCO2(), T, s=>s.d.eqco2) ]}));
+
+  const vs=document.createElement('div'); vs.className='panel';
+  host.appendChild(vs); drawVSlope(vs);
+
+  host.appendChild(o2DebtChart());
+}
+
+/* V-Slope nach Beaver: eine Gerade durch den unteren, eine durch den oberen
+   Abschnitt der VCO2-über-VO2-Wolke. Ihr Schnittpunkt ist VT1. Welche Punkte
+   zu welcher Geraden gehören, ist Ermessenssache und deshalb von Hand
+   verstellbar. Die Grenzen stehen als Anteil der VO2-Spanne. */
+function drawVSlope(box){
+  if(S.vsLo==null) S.vsLo=0.45;
+  if(S.vsHi==null) S.vsHi=0.70;
+  box.innerHTML='';
+  const h=document.createElement('h2'); h.textContent='V-Slope mit verstellbaren Tangenten'; box.appendChild(h);
+
+  const ctr=document.createElement('div'); ctr.className='grid g2';
+  const mkSlider=(lab,key,id)=>{
+    const d=document.createElement('div');
+    d.innerHTML = `<label class="f" for="${id}">${lab} <span id="${id}v"></span></label>
+      <input type="range" id="${id}" min="5" max="95" step="1" value="${Math.round(S[key]*100)}">`;
+    return d;
+  };
+  ctr.appendChild(mkSlider('Untere Gerade bis','vsLo','vsLoR'));
+  ctr.appendChild(mkSlider('Obere Gerade ab','vsHi','vsHiR'));
+  box.appendChild(ctr);
+
+  const info=document.createElement('p'); info.className='muted'; info.style.margin='8px 0 0';
+  box.appendChild(info);
+  const row=document.createElement('div'); row.className='btnrow'; row.style.marginTop='8px';
+  const btn=document.createElement('button'); btn.className='btn sec'; btn.textContent='Schnittpunkt als VT1 übernehmen';
+  row.appendChild(btn); box.appendChild(row);
+  const out=document.createElement('div'); box.appendChild(out);
+
+  let hitIdx=null;
+  const redraw=()=>{
+    // Nur die Belastung. In der Erholung fällt die VO2 während die VCO2 noch
+    // hoch bleibt; diese Punkte bilden einen eigenen Ast und verderben die
+    // Ausgleichsgeraden.
+    const v=viewSamples().filter(s=>isFinite(s.d.vo2abs)&&isFinite(s.d.vco2abs)&&s.d.vo2abs>0
+      && (S.loadFrom==null || (s.t>=S.loadFrom && (S.loadTo==null || s.t<=S.loadTo))));
+    $('vsLoR'+'v').textContent = Math.round(S.vsLo*100)+' %';
+    $('vsHiR'+'v').textContent = Math.round(S.vsHi*100)+' %';
+    out.innerHTML='';
+    if(v.length<6){ info.textContent='Zu wenige Messpunkte.'; return; }
+    const xs=v.map(s=>s.d.vo2abs), xmin=Math.min(...xs), xmax=Math.max(...xs);
+    const loVal=xmin+(xmax-xmin)*S.vsLo, hiVal=xmin+(xmax-xmin)*S.vsHi;
+    const A=v.filter(s=>s.d.vo2abs<=loVal).map(s=>[s.d.vo2abs,s.d.vco2abs]);
+    const B=v.filter(s=>s.d.vo2abs>=hiVal).map(s=>[s.d.vo2abs,s.d.vco2abs]);
+    const fa=fitLine(A), fb=fitLine(B);
+    const guides=[];
+    let ix=null;
+    if(fa&&fb&&Math.abs(fa.m-fb.m)>1e-6){
+      ix=(fb.b-fa.b)/(fa.m-fb.m);
+      guides.push({x1:xmin,y1:fa.m*xmin+fa.b,x2:xmax,y2:fa.m*xmax+fa.b,color:c(3),dash:'6 4',label:'S1 '+fmt(fa.m,2)});
+      guides.push({x1:xmin,y1:fb.m*xmin+fb.b,x2:xmax,y2:fb.m*xmax+fb.b,color:c(4),dash:'6 4',label:'S2 '+fmt(fb.m,2)});
+    }
+    const marks=vtMarkersAt(s=>s.d.vo2abs);
+    if(ix!=null && ix>=xmin && ix<=xmax){
+      marks.push({x:ix, label:'Schnitt', color:c(6)});
+      // Die nächstgelegene Zeile nur in der Belastung suchen: in der Erholung
+      // kommt dieselbe VO2 ein zweites Mal vor.
+      let bd=1e18; hitIdx=null;
+      S.samples.forEach((s,k)=>{
+        if(S.loadFrom!=null && (s.t<S.loadFrom || (S.loadTo!=null && s.t>S.loadTo))) return;
+        const d=Math.abs((s.d.vo2abs||0)-ix); if(d<bd){bd=d;hitIdx=k;}
+      });
+      const hs=S.samples[hitIdx];
+      info.textContent = `Schnittpunkt bei VO₂ ${fmt(ix,2)} L/min — Zeile ${mmss(hs.t)}, HF ${fmt(hs.bpm,0)}, `
+        + `Leistung ${fmt(hs.watt,0)} W, Leistung − MRT ${fmt(wattMrt(hitIdx),0)} W. `
+        + `Steigung unten ${fmt(fa.m,2)}, oben ${fmt(fb.m,2)}. `
+        + `${A.length} und ${B.length} Punkte in den Geraden.`;
+      btn.disabled=false;
+    } else {
+      hitIdx=null; btn.disabled=true;
+      info.textContent='Kein Schnittpunkt im Datenbereich. Die Grenzen weiter auseinanderziehen.';
+    }
+    out.appendChild(chart({title:'V-Slope: VCO₂ über VO₂', mode:'num', h:300,
+      xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)', markers:marks, guides:guides,
+      series:[ rawSeries('VCO₂', cCO2(), v.map(s=>[s.d.vo2abs,s.d.vco2abs]), {type:'dot', r:2.8}) ],
+      note:'Gezeigt wird nur die Belastungsphase, weil die Erholung einen eigenen Ast bildet. Die beiden Geraden sind Ausgleichsgeraden durch den unteren und den oberen Abschnitt; ihr Schnittpunkt ist der V-Slope-Vorschlag für VT1. Die Grenzen oben verschieben, bis die Geraden den jeweiligen Ast gut treffen.'}));
+  };
+  $('vsLoR').addEventListener('input', e=>{
+    S.vsLo=Math.min(+e.target.value/100, S.vsHi-0.05); e.target.value=Math.round(S.vsLo*100); redraw(); });
+  $('vsHiR').addEventListener('input', e=>{
+    S.vsHi=Math.max(+e.target.value/100, S.vsLo+0.05); e.target.value=Math.round(S.vsHi*100); redraw(); });
+  btn.addEventListener('click', ()=>{ if(hitIdx!=null){ S.vt1=hitIdx; syncVtUI(); renderAll(); } });
+  redraw();
+}
+
+/* Sauerstoffschuld. Erwartet werden rund 10 ml O2 je Minute und Watt über dem
+   Grundumsatz der unbelasteten Phase. Verglichen wird mit der Leistung, die
+   eine MRT zurückliegt, weil die VO2 der Last nachläuft. Bleibt die gemessene
+   Aufnahme darunter, wird eine Schuld aufgebaut; das Integral dieser Differenz
+   ist die kumulierte Schuld. Der Punkt, an dem die Kurve unter 10 fällt, ist
+   ein zusätzlicher Hinweis auf VT2. */
+const O2_PER_WATT = 10;
+function o2DebtChart(){
+  const box=document.createElement('div');
+  const v = S.samples.filter(s=> S.loadFrom==null || (s.t>=S.loadFrom && (S.loadTo==null || s.t<=S.loadTo)));
+  const anyW = S.samples.some(s=>s.watt!=null && s.watt>0);
+  if(!anyW || v.length<4){
+    box.className='panel';
+    box.innerHTML='<h2>Sauerstoffschuld</h2><p class="muted">Dafür werden Leistungsdaten gebraucht. Entweder das Gerät liefert sie, oder sie lassen sich im Reiter Daten aus dem Protokoll ergänzen.</p>';
+    return box;
+  }
+  const pre = S.samples.filter(s=> S.loadFrom!=null && s.t<S.loadFrom).slice(-6);
+  const base = pre.length ? pre.reduce((a,s)=>a+(s.vo2||0),0)/pre.length : (v[0].vo2||0);
+  const mrt = mrtSec();
+  const eff=[], cumv=[], expv=[], meas=[];
+  let cum=0, prevT=null;
+  v.forEach(s=>{
+    const w = wattAt(s.t - mrt);
+    if(w==null || !isFinite(s.vo2)){ prevT=s.t; return; }
+    const exp = base + O2_PER_WATT*w;
+    if(prevT!=null) cum += (exp - s.vo2) * (s.t-prevT)/60;   // ml
+    prevT = s.t;
+    expv.push([s.t, exp]); meas.push([s.t, s.vo2]); cumv.push([s.t, cum]);
+    eff.push([s.t, w>=20 ? (s.vo2-base)/w : null]);
+  });
+  const t0 = eff.length?eff[0][0]:0, t1 = eff.length?eff[eff.length-1][0]:1;
+  box.appendChild(chart({title:'Sauerstoffschuld: Aufnahme je Watt und kumulierte Schuld', mode:'time', h:300,
+    xLabel:'Zeit', lLabel:'VO₂ je Watt (ml/min/W)', rLabel:'kumulierte Schuld (ml)',
+    markers:vtMarkers(), onPick:pick,
+    guides:[{x1:t0,y1:O2_PER_WATT,x2:t1,y2:O2_PER_WATT,label:'10 ml/min/W',color:c(3),dash:'6 4'}],
+    series:[
+      rawSeries('VO₂ je Watt', c(1), eff),
+      rawSeries('kumulierte Schuld', c(4), cumv, {axis:'r'})
+    ],
+    note:`Erwartet werden ${O2_PER_WATT} ml O₂ je Minute und Watt über dem Ruhewert von ${fmt(base,0)} ml/min. `
+      + `Verglichen wird mit der Leistung von vor ${mrt} s, weil die Aufnahme der Last nachläuft. `
+      + `Fällt die blaue Kurve unter die Linie, deckt der aerobe Stoffwechsel die Leistung nicht mehr und die Schuld rechts wächst. `
+      + `Der Knick nach unten liegt nahe VT2 und kann zur Bestätigung der Schwelle dienen.`}));
+  return box;
 }
 
 function renderEnergy(){
@@ -1390,6 +1697,7 @@ function syncVtUI(){
     if(S[k]!=null) el.value=S[k];
     $(l).textContent = (S[k]!=null && S.samples[S[k]]) ? mmss(S.samples[S[k]].t) : 'nicht gesetzt';
   });
+  renderVtInfo();
 }
 
 /* ======================= Tabellen ======================= */
@@ -1425,7 +1733,7 @@ function renderNorms(){
 }
 
 // Die Flussgrenze der 20-mm-Venturidüse liegt bei etwa 8,1 L/s. Eine forcierte
-// Expiration überschreitet sie bei Trainierten kurz, das Gerät misst dann zu wenig.
+// Exspiration überschreitet sie bei Trainierten kurz, das Gerät misst dann zu wenig.
 // Hier steht, ob der gemessene Wert belastbar wirkt.
 const FLOW_LIMIT = 8.1;
 function renderFev1Check(n){
@@ -1454,7 +1762,7 @@ function renderFev1Check(n){
   if(dev && dev > FLOW_LIMIT*0.85)
     add(`Der Gerätewert von ${fmt(dev,2)} L/s liegt nahe der Flussgrenze von ${fmt(FLOW_LIMIT,1)} L/s. Die Messung hat mit hoher Wahrscheinlichkeit begrenzt, der Wert ist nicht verwertbar.`, true);
   else if(dev && nrm && dev < nrm*0.85)
-    add(`Der Gerätewert liegt ${fmt((1-dev/nrm)*100,0)} % unter dem Soll${pct(dev)}. Bei einer forcierten Expiration spricht das für eine Begrenzung durch die Flussgrenze. Beim Normwert bleiben.`, true);
+    add(`Der Gerätewert liegt ${fmt((1-dev/nrm)*100,0)} % unter dem Soll${pct(dev)}. Bei einer forcierten Exspiration spricht das für eine Begrenzung durch die Flussgrenze. Beim Normwert bleiben.`, true);
   else if(dev && nrm)
     add(`Der Gerätewert liegt bei ${fmt(dev/nrm*100,0)} % des Solls. Wenn die Messqualität stimmte, kannst du auf den gemessenen Wert umstellen.`);
   if(ein && nrm && (ein < nrm*0.7 || ein > nrm*1.4))
@@ -1697,12 +2005,41 @@ function renderPlaus(){
   });
 }
 
+/* Leistung zu einem Zeitpunkt: der zuletzt davor eingestellte Wert. */
+function wattAt(t){
+  if(t==null) return null;
+  let w=null;
+  for(const s of S.samples){ if(s.t>t) break; if(s.watt!=null) w=s.watt; }
+  return w;
+}
+function mrtSec(){ const v=+PAT.mrt; return isFinite(v) ? Math.min(120, Math.max(0, v)) : 30; }
+/* Die Leistung, die eine MRT vor der Schwelle eingestellt war. Sie gehört zur
+   dort gemessenen VO2, weil die Sauerstoffaufnahme der Last nachläuft. */
+function wattMrt(i){
+  if(i==null || !S.samples[i]) return null;
+  return wattAt(S.samples[i].t - mrtSec());
+}
+
+/* Kennwerte unter den beiden Schiebereglern */
+function renderVtInfo(){
+  [[S.vt1,'vt1info'],[S.vt2,'vt2info']].forEach(([i,id])=>{
+    const host=$(id); if(!host) return;
+    const s = (i!=null) ? S.samples[i] : null;
+    const cell=(lab,val,unit)=>`<div><b>${val}</b><span>${lab}${unit?' ('+unit+')':''}</span></div>`;
+    host.innerHTML =
+      cell('HF', s?fmt(s.bpm,0):'–', '1/min') +
+      cell('Leistung', s?fmt(s.watt,0):'–', 'W') +
+      cell('Leistung − MRT', fmt(wattMrt(i),0), 'W');
+  });
+}
+
 function renderVtTable(){
   const tb=$('vtTab').querySelector('tbody'); tb.innerHTML='';
   const g=(i,f)=> (i!=null && S.samples[i]) ? f(S.samples[i]) : null;
   const rows=[
     ['Zeit', i=>g(i,s=>s.t), null, 0, 's', true],
     ['Leistung', i=>g(i,s=>s.watt), maxOf(S.samples,s=>s.watt), 0, 'W'],
+    ['Leistung − MRT', i=>wattMrt(i), null, 0, 'W'],
     ['VEmin', i=>g(i,s=>s.ve), maxOf(S.samples,s=>s.ve), 2, 'l/min'],
     ['O₂-Puls', i=>g(i,s=>s.d.o2p), maxOf(S.samples,s=>s.d.o2p), 2, 'ml/HF'],
     ['HF', i=>g(i,s=>s.bpm), maxOf(S.samples,s=>s.bpm), 0, '1/min'],
@@ -2083,6 +2420,7 @@ const PROT_FIELDS=[['pr_start','s'],['pr_dauer','d'],['pr_stufe','u'],['pr_erh',
 function fillPatientUI(){
   PAT_MAP.forEach(([id,k])=> $(id).value = PAT[k]==null ? '' : PAT[k]);
   PAT_OPT.forEach(([id,k])=> $(id).value = PAT[k]);
+  if($('vt_mrt')) $('vt_mrt').value = mrtSec();
   if(PAT.vtMethod) $('vtMethod').value = PAT.vtMethod;
   PROT_FIELDS.forEach(([id,k])=> $(id).value = PAT.prot[k]);
   $('pr_name').value = PAT.prot.n || '';
@@ -2133,7 +2471,7 @@ function savePatient(){
   store('spiro.patients', a);
   store('spiro.last', rec); updLastBtn();
   renderPatientList(a.findIndex(p=>sameP(p,rec)));
-  $('pt_note').textContent = (i>=0 ? 'Proband aktualisiert: ' : 'Stammdaten in die Liste aufgenommen: ') + patLabel(rec);
+  $('pt_note').textContent = (i>=0 ? 'Proband aktualisiert: ' : 'Proband in die Liste aufgenommen: ') + patLabel(rec);
 }
 /* Einen gespeicherten Probanden in die Stammdaten übernehmen. Das
    Untersuchungsdatum bleibt stehen, es gehört zur Messung, nicht zur Person. */
@@ -2166,6 +2504,7 @@ function selectPatient(){
   const v=$('pt_sel').value;
   if(v===''){ return; }
   armReset('btnPtDel','Proband entfernen');
+  armReset('btnPtMeas','Weitere Messung'); armReset('btnPtNew','Neuer Proband');
   const p=loadPatients()[+v];
   if(!p) return;
   applyPatient(p);
@@ -2185,11 +2524,10 @@ function deletePatient(){
 }
 
 /* ======================= Neue Messung ======================= */
-function newMeasurement(){
-  if(S.samples.length){
-    if(!armCheck('btnNew','Neue Messung','Wirklich neu beginnen?',null,null)) return;
-    snapshot('Neue Messung');
-  }
+/* Verwirft alle Messwerte dieser Sitzung. Stammdaten, Einstellungen und
+   Protokoll bleiben unberührt, das Untersuchungsdatum geht auf heute.
+   Ohne Rückfrage: die Knöpfe darunter fragen selbst. */
+function clearMeasurement(){
   S.samples=[]; S.bad=0; S.vt1=null; S.vt2=null;
   S.loadFrom=null; S.loadTo=null; S.info={}; S.pendingAuto=null;
   S.pendingLoadFrom=false; S.pendingLoadTo=false;
@@ -2201,6 +2539,41 @@ function newMeasurement(){
   $('autoInfo').hidden=true; $('reconInfo').textContent=''; $('importLog').innerHTML='';
   $('r_t0').value=''; $('r_t1').value=''; $('r_t2').value=''; updReconEcho();
   syncVtUI(); renderAll(); updLive();
+}
+function newMeasurement(){              // Knopf im Reiter Messung
+  if(S.samples.length){
+    if(!armCheck('btnNew','Neue Messung','Wirklich neu beginnen?',null,null)) return;
+    snapshot('Neue Messung');
+  }
+  clearMeasurement();
+}
+/* Derselbe Proband, nächster Test. */
+function furtherMeasurement(){
+  if(S.samples.length){
+    if(!armCheck('btnPtMeas','Weitere Messung','Messwerte verwerfen?','pt_note',
+      'Die Messwerte dieser Sitzung werden verworfen, die Stammdaten bleiben. Zum Bestätigen noch einmal tippen, sonst abwarten.')) return;
+    snapshot('Weitere Messung');
+  }
+  clearMeasurement();
+  $('pt_note').textContent = 'Messwerte verworfen. Stammdaten, Einstellungen und Protokoll bleiben, das Datum steht auf heute.';
+}
+/* Von vorn: Stammdaten UND Messwerte weg. Die gespeicherte Probandenliste und
+   die Protokollvorlagen bleiben, ebenso die Einstellungen, die zum Gerät
+   gehören und nicht zur Person. */
+function newPatient(){
+  const something = S.samples.length || PAT.name || PAT.vname || PAT.geb || PAT.gr || PAT.kg;
+  if(something){
+    if(!armCheck('btnPtNew','Neuer Proband','Alles verwerfen?','pt_note',
+      'Stammdaten und Messwerte werden verworfen. Die gespeicherte Probandenliste und die Protokollvorlagen bleiben. Zum Bestätigen noch einmal tippen, sonst abwarten.')) return;
+    if(S.samples.length) snapshot('Neuer Proband');
+  }
+  clearMeasurement();
+  PAT.name=''; PAT.vname=''; PAT.geb=''; PAT.sex='m';
+  PAT.gr=null; PAT.kg=null; PAT.fev1=null;
+  store('spiro.patient', PAT);
+  fillPatientUI(); renderPatientList(null); armReset('btnPtDel','Proband entfernen');
+  renderAll();
+  $('pt_note').textContent = 'Stammdaten und Messwerte verworfen. Probandenliste und Vorlagen sind unverändert.';
 }
 function renderProtocolList(){
   const sel=$('pr_sel'), a=loadProtocols();
@@ -2329,6 +2702,10 @@ $('btnMarker').addEventListener('click', setMarker);
 $('m_watt').addEventListener('change', ()=>{ S.watt = num($('m_watt').value) || 0; setPhase(S.phase); });
 $('btnAuto').addEventListener('click', autoThresholds);
 $('vtMethod').addEventListener('change', ()=>{ PAT.vtMethod=$('vtMethod').value; store('spiro.patient',PAT); });
+$('vt_mrt').addEventListener('change', ()=>{
+  const v=Math.min(120, Math.max(0, +$('vt_mrt').value||0));
+  $('vt_mrt').value=v; PAT.mrt=v; store('spiro.patient', PAT); syncVtUI(); renderAll();
+});
 $('btnVtReset').addEventListener('click', ()=>{ S.vt1=null; S.vt2=null; $('autoInfo').hidden=true; syncVtUI(); renderAll(); });
 $('vt1r').addEventListener('input', ()=>{ S.vt1=+$('vt1r').value; syncVtUI(); renderAll(); });
 $('vt2r').addEventListener('input', ()=>{ S.vt2=+$('vt2r').value; syncVtUI(); renderAll(); });
@@ -2367,6 +2744,8 @@ $('btnNew').addEventListener('click', newMeasurement);
 $('btnPtLast').addEventListener('click', loadLastPatient);
 $('btnPtSave').addEventListener('click', savePatient);
 $('btnPtDel').addEventListener('click', deletePatient);
+$('btnPtMeas').addEventListener('click', furtherMeasurement);
+$('btnPtNew').addEventListener('click', newPatient);
 $('btnPrSave').addEventListener('click', saveProtocol);
 $('btnPrDel').addEventListener('click', deleteProtocol);
 $('btnPrDefaults').addEventListener('click', addDefaultProtocols);
