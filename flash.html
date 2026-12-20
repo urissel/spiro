@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!--
+  SpiroVO2max — Firmware über den Browser laden
+  ==============================================
+  Gehört ins selbe Repository wie index.html, erreichbar unter
+  https://urissel.github.io/spiro/flash.html
+
+  Dateien, die daneben liegen müssen:
+    manifest-SN01.json          verweist auf die Datei unten
+    manifest-SN02.json
+    manifest-SN03.json
+    SpiroVO2max_SN01_V4.6.bin   zusammengeführte Firmware, siehe merge.bat
+    SpiroVO2max_SN02_V4.6.bin
+    SpiroVO2max_SN03_V4.6.bin
+
+  Bei einer neuen Firmwareversion ändern sich drei Stellen: der Dateiname der
+  .bin, der "path" und die "version" im jeweiligen manifest, und die Version in
+  der Überschrift weiter unten. Sonst nichts.
+
+  Die Seriennummer steckt in main.cpp Zeile 12 einkompiliert. Deshalb gibt es
+  je Gerät eine eigene .bin und ein eigenes manifest. Wer das falsche Gerät
+  erwischt, bekommt ein Gerät, das sich unter fremdem Namen meldet.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiroVO2max — Firmware laden</title>
+<style>
+:root{
+  --bg:#f7f8f9; --fg:#1b1f23; --mut:#5b6670; --card:#fff; --line:#dfe3e6;
+  --c1:#0b6fa4; --warn:#8a5a00; --warnbg:#fff6e0; --bad:#b32d2d;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#14181b; --fg:#e8ecef; --mut:#9aa6b2; --card:#1c2226; --line:#2c343a;
+         --c1:#4ea8dc; --warn:#e0b25c; --warnbg:#2a2214; --bad:#f0605a; }
+}
+*{box-sizing:border-box}
+body{margin:0; padding:24px 16px 64px; background:var(--bg); color:var(--fg);
+     font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px; margin:0 auto}
+h1{font-size:1.5rem; margin:0 0 4px}
+h2{font-size:1.1rem; margin:28px 0 8px}
+.sub{color:var(--mut); margin:0 0 24px}
+.card{background:var(--card); border:1px solid var(--line); border-radius:10px;
+      padding:16px 18px; margin:0 0 14px}
+.card h3{margin:0 0 2px; font-size:1.05rem}
+.card .meta{color:var(--mut); font-size:.9rem; margin:0 0 14px}
+esp-web-install-button{--esp-tools-button-color:#fff;
+      --esp-tools-button-text-color:#fff}
+button.go{background:var(--c1); color:#fff; border:0; border-radius:8px;
+      padding:10px 18px; font-size:1rem; cursor:pointer}
+button.go:hover{filter:brightness(1.1)}
+.note{background:var(--warnbg); border-left:3px solid var(--warn);
+      padding:10px 14px; margin:14px 0; font-size:.95rem}
+ol,ul{padding-left:22px}
+li{margin:4px 0}
+code{background:rgba(127,127,127,.15); padding:1px 5px; border-radius:4px;
+     font-size:.9em}
+.hint{color:var(--mut); font-size:.9rem}
+footer{color:var(--mut); font-size:.85rem; margin-top:36px;
+       border-top:1px solid var(--line); padding-top:14px}
+a{color:var(--c1)}
+</style>
+<script type="module"
+        src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+<main>
+
+<h1>SpiroVO2max — Firmware laden</h1>
+<p class="sub">Version V4.6 · lädt direkt aus dem Browser, ohne PlatformIO</p>
+
+<ol>
+  <li>Gerät mit dem USB-Kabel am Rechner anschließen.</li>
+  <li>Unten den Knopf des <strong>richtigen Geräts</strong> drücken.</li>
+  <li>Im Auswahlfenster den seriellen Anschluss wählen (meist <code>CP2102</code>,
+      <code>CH340</code> oder <code>Silicon Labs</code>).</li>
+  <li>„Install“ wählen und warten. Das Gerät startet danach von selbst neu.</li>
+</ol>
+
+<h2>Gerät wählen</h2>
+
+<div class="card">
+  <h3>Gerät SN01</h3>
+  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN01</code></p>
+  <esp-web-install-button manifest="manifest-SN01.json">
+    <button class="go" slot="activate">Firmware auf SN01 laden</button>
+    <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
+    <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
+  </esp-web-install-button>
+</div>
+
+<div class="card">
+  <h3>Gerät SN02</h3>
+  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN02</code></p>
+  <esp-web-install-button manifest="manifest-SN02.json">
+    <button class="go" slot="activate">Firmware auf SN02 laden</button>
+    <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
+    <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
+  </esp-web-install-button>
+</div>
+
+<div class="card">
+  <h3>Gerät SN03</h3>
+  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN03</code></p>
+  <esp-web-install-button manifest="manifest-SN03.json">
+    <button class="go" slot="activate">Firmware auf SN03 laden</button>
+    <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
+    <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
+  </esp-web-install-button>
+</div>
+
+<div class="note">
+  <strong>Die Seriennummer steckt in der Firmware.</strong> Jedes Gerät hat seine
+  eigene Datei. Lädst du SN01 auf das Gerät 03, meldet sich das Gerät von da an
+  als SN01 — die Messungen landen dann unter der falschen Gerätenummer.
+</div>
+
+<div class="note">
+  <strong>Nicht die ganze Flash löschen.</strong> Falls eine Option zum
+  vollständigen Löschen angeboten wird: nicht anhaken. Im EEPROM liegen die
+  Kalibrierwerte des Geräts, die wären sonst weg.
+</div>
+
+<h2>Welcher Browser</h2>
+<p>Das Laden läuft über Web Serial. Das können <strong>Chrome und Edge am
+Rechner</strong>, unter Windows, macOS und Linux. Firefox und Safari können es
+nicht, Tablets und Telefone auch nicht — am iPad und am Galaxy Tab geht es
+also nicht, dort läuft nur die Auswertungs-App.</p>
+
+<h2>Wenn kein Anschluss auftaucht</h2>
+<ul>
+  <li>Ein Ladekabel ohne Datenadern sieht aus wie ein gutes Kabel. Ein anderes probieren.</li>
+  <li>Unter Windows fehlt eventuell der USB-Treiber des Chips
+      (CP210x von Silicon Labs oder CH340).</li>
+  <li>Ist die Auswertungs-App im selben Browser noch mit dem Gerät verbunden,
+      zuerst dort trennen.</li>
+  <li>Hilft nichts: beim Drücken des Knopfes die BOOT-Taste am Gerät gedrückt halten.</li>
+</ul>
+
+<footer>
+  Auswertung: <a href="./">spiro</a> ·
+  Quelltext: <a href="https://github.com/urissel/spiro">github.com/urissel/spiro</a>
+</footer>
+
+</main>
+</body>
+</html>
