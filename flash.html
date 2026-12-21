@@ -6,20 +6,17 @@
   https://urissel.github.io/spiro/flash.html
 
   Dateien, die daneben liegen müssen:
-    manifest-SN01.json          verweist auf die Datei unten
-    manifest-SN02.json
-    manifest-SN03.json
-    SpiroVO2max_SN01_V4.6.bin   zusammengeführte Firmware, siehe merge.bat
-    SpiroVO2max_SN02_V4.6.bin
-    SpiroVO2max_SN03_V4.6.bin
+    manifest.json               verweist auf die Datei unten
+    SpiroVO2max_V4.8.bin        zusammengeführte Firmware, siehe merge.bat
 
   Bei einer neuen Firmwareversion ändern sich drei Stellen: der Dateiname der
-  .bin, der "path" und die "version" im jeweiligen manifest, und die Version in
-  der Überschrift weiter unten. Sonst nichts.
+  .bin, "path" und "version" im manifest, und die Version in der Überschrift
+  weiter unten. Sonst nichts.
 
-  Die Seriennummer steckt in main.cpp Zeile 12 einkompiliert. Deshalb gibt es
-  je Gerät eine eigene .bin und ein eigenes manifest. Wer das falsche Gerät
-  erwischt, bekommt ein Gerät, das sich unter fremdem Namen meldet.
+  Seit V4.8 liegt die Seriennummer im EEPROM und nicht mehr im Code. Es gibt
+  deshalb nur noch eine Binärdatei für alle Geräte. Die alten Dateien
+  manifest-SN01/02/03.json und die drei SpiroVO2max_SN0x_*.bin können aus dem
+  Repository verschwinden.
 -->
 <html lang="de">
 <head>
@@ -69,58 +66,42 @@ a{color:var(--c1)}
 <main>
 
 <h1>SpiroVO2max — Firmware laden</h1>
-<p class="sub">Version V4.6 · lädt direkt aus dem Browser, ohne PlatformIO</p>
+<p class="sub">Version V4.8 · lädt direkt aus dem Browser, ohne PlatformIO</p>
 
 <ol>
   <li>Gerät mit dem USB-Kabel am Rechner anschließen.</li>
-  <li>Unten den Knopf des <strong>richtigen Geräts</strong> drücken.</li>
+  <li>Unten auf <strong>Firmware laden</strong> drücken.</li>
   <li>Im Auswahlfenster den seriellen Anschluss wählen (meist <code>CP2102</code>,
       <code>CH340</code> oder <code>Silicon Labs</code>).</li>
   <li>„Install“ wählen und warten. Das Gerät startet danach von selbst neu.</li>
 </ol>
 
-<h2>Gerät wählen</h2>
+<h2>Firmware laden</h2>
 
 <div class="card">
-  <h3>Gerät SN01</h3>
-  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN01</code></p>
-  <esp-web-install-button manifest="manifest-SN01.json">
-    <button class="go" slot="activate">Firmware auf SN01 laden</button>
-    <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
-    <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
-  </esp-web-install-button>
-</div>
-
-<div class="card">
-  <h3>Gerät SN02</h3>
-  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN02</code></p>
-  <esp-web-install-button manifest="manifest-SN02.json">
-    <button class="go" slot="activate">Firmware auf SN02 laden</button>
-    <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
-    <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
-  </esp-web-install-button>
-</div>
-
-<div class="card">
-  <h3>Gerät SN03</h3>
-  <p class="meta">meldet sich im BLE-Netz als <code>SpiroVO2max_SN03</code></p>
-  <esp-web-install-button manifest="manifest-SN03.json">
-    <button class="go" slot="activate">Firmware auf SN03 laden</button>
+  <h3>SpiroVO2max</h3>
+  <p class="meta">eine Datei für alle Geräte — die Seriennummer liegt seit V4.8 im Gerät</p>
+  <esp-web-install-button manifest="manifest.json">
+    <button class="go" slot="activate">Firmware laden</button>
     <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
     <span slot="not-allowed" class="hint">Nur über https aufrufen.</span>
   </esp-web-install-button>
 </div>
 
 <div class="note">
-  <strong>Die Seriennummer steckt in der Firmware.</strong> Jedes Gerät hat seine
-  eigene Datei. Lädst du SN01 auf das Gerät 03, meldet sich das Gerät von da an
-  als SN01 — die Messungen landen dann unter der falschen Gerätenummer.
+  <strong>Nach dem ersten Laden die Seriennummer setzen.</strong> Ein Gerät, das
+  von einer älteren Version kommt, meldet sich zunächst als
+  <code>SpiroVO2max_SN00</code>. Beim Start den linken Knopf drücken, bis
+  <em>Settings</em> erscheint, dort <em>Serial Number</em> wählen und die Nummer
+  einstellen. Danach ist der Eintrag gesperrt und die Nummer bleibt auch bei
+  jedem weiteren Update erhalten.
 </div>
 
 <div class="note">
   <strong>Nicht die ganze Flash löschen.</strong> Falls eine Option zum
   vollständigen Löschen angeboten wird: nicht anhaken. Im EEPROM liegen die
-  Kalibrierwerte des Geräts, die wären sonst weg.
+  Kalibrierwerte <em>und</em> die Seriennummer des Geräts. Beides wäre sonst weg,
+  und die Drei-Liter-Kalibrierung müsste neu gemacht werden.
 </div>
 
 <h2>Welcher Browser</h2>
