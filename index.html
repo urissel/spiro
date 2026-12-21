@@ -572,7 +572,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V3.3 · 19.12.2026';
+const APP_VERSION = 'V3.4 · 21.12.2026';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1912,13 +1912,24 @@ function renderPlaus(){
   // EVC ist der letzte Atemzug des Blocks, VE/AF der Mittelwert. Ein einzelner
   // tiefer Atemzug treibt das Verhältnis also auch ohne Fehler über 1,5. Beurteilt
   // wird deshalb das 90. Perzentil: geteilte Atemzüge wirken über Minuten, nicht
-  // in einer Zeile. Gemessen am 18.12.: 1,82 mit Fehler gegen 1,18 nach der Korrektur.
-  const afQ = LSp.filter(s=>s.bf>10 && s.evc>0.5 && s.ve>5)
+  // in einer Zeile.
+  // Die Kennzahl ist rechnerisch EVC/AZV und nur bei hoher Ventilation aussagekräftig:
+  // in Ruhe liegt sie auch bei einwandfreier Messung bei 3 bis 4, weil das Atemzug-
+  // volumen dort weit unter der Vitalkapazität bleibt. Beurteilt werden deshalb nur
+  // Zeilen ab 60 % der Spitzenventilation. Ohne diese Grenze meldete die Prüfung am
+  // 21.12. einen Fehler, obwohl die Messung in Ordnung war — der Test begann dort mit
+  // einer halben Stunde Ruheatmung.
+  // Gemessen, jeweils ohne und mit Untergrenze:
+  //   18.12. vormittag, Fehler in V4.1   1,82   2,32
+  //   18.12. nachmittag, V4.2            1,18   1,04
+  //   21.12., V4.6                       1,22   1,06
+  const vePeak = Math.max(0, ...LSp.map(s=>s.ve||0));
+  const afQ = LSp.filter(s=>s.bf>10 && s.evc>0.5 && s.ve>=0.6*vePeak)
                  .map(s=>s.bf/(s.ve/s.evc)).sort((a,b)=>a-b);
   if(afQ.length>=10){
     const p90 = afQ[Math.floor(0.9*(afQ.length-1))];
     const share = 100*afQ.filter(x=>x>1.5).length/afQ.length;
-    out.push([`AF gegen VE/EVC: 90. Perzentil ${fmt(p90,2)}, ${fmt(share,0)} % der Zeilen über 1,5`, p90<1.4,
+    out.push([`AF gegen VE/EVC ab ${fmt(0.6*vePeak,0)} L/min: 90. Perzentil ${fmt(p90,2)}, ${fmt(share,0)} % der Zeilen über 1,5`, p90<1.4,
       'über 1,4 zählt die Atemzugerkennung zu oft; AF zu hoch, VO₂ dadurch über den O₂-Korrekturfaktor etwas zu niedrig']);
   }
   const afMax = maxOf(LSp, s=>s.bf);
