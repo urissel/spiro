@@ -592,7 +592,165 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V3.5 · 22.12.2026';
+const APP_VERSION = 'V3.6 · 22.12.2026';
+
+/* ======================= Hilfetexte zu den Grafiken =======================
+   Diese Texte erscheinen, wenn man in einer Grafik auf das Fragezeichen tippt.
+   Drei Felder je Grafik: zeigt (was dargestellt ist), achten (worauf es
+   ankommt) und typisch (Richtwerte). Alle drei sind einfacher Text und dürfen
+   frei geändert werden.
+
+   Zu beachten: Ein Apostroph im Text beendet die Zeichenkette - dafür \'
+   schreiben. Die Kommata zwischen den Feldern und hinter der schließenden
+   Klammer müssen stehen bleiben. Ein Fehler hier legt die ganze Seite lahm;
+   die Konsole des Browsers (F12) nennt dann die Zeile.
+
+   Wird ein Eintrag ganz entfernt, verschwindet auch das Fragezeichen bei
+   dieser Grafik. Der allgemeine Hinweis, dass es Richtwerte sind, steht in
+   openHelp() und muss hier nicht wiederholt werden.
+   ========================================================================= */
+const HILFE = {
+  // Übersicht Spiroergometrie
+  uebersicht:{
+    zeigt:'Die vier Leitgrößen des Tests über der Zeit: die auf das Körpergewicht bezogene '+
+      'Sauerstoffaufnahme und Kohlendioxidabgabe, die Atemminutenventilation und rechts die Herzfrequenz. '+
+      'Die senkrechten Marken zeigen die beiden ventilatorischen Schwellen VT1 und VT2.',
+    achten:'Alle vier Kurven sollten mit der Belastung gleichmäßig ansteigen und am Ende abflachen oder '+
+      'ein Plateau bilden. VCO₂ läuft ab VT1 steiler als VO₂, weil der Puffer zusätzliches CO₂ freisetzt. '+
+      'Ein Knick nach unten in VO₂ oder Herzfrequenz bei weiter steigender Belastung ist auffällig; '+
+      'ein Zacken in einer einzelnen Kurve ist meist ein Messartefakt und keine Physiologie.',
+    typisch:'VO₂max untrainiert 30 bis 40, gut trainiert über 50 ml/kg/min. Maximale Herzfrequenz grob '+
+      '220 minus Lebensalter, mit großer Streuung. VT1 bei 50 bis 65 %, VT2 bei 75 bis 90 % der VO₂max.'
+  },
+
+  // Wassermann 1
+  w1:{
+    zeigt:'Die Atemminutenventilation über der Zeit, dazu die Belastung, eingetragene Laktatwerte und '+
+      'ganz rechts die Atemreserve. Die Atemreserve ist der Anteil der maximal möglichen Ventilation, '+
+      'der am Ende noch ungenutzt bleibt; sie wird aus dem FEV1 berechnet.',
+    achten:'Die Ventilation steigt zunächst proportional zur Belastung und ab der anaeroben Schwelle '+
+      'überproportional. Berührt die Atemreservekurve die Nulllinie, ist die Reserve ausgeschöpft.',
+    typisch:'Atemreserve am Belastungsende 20 bis 40 %. Unter 15 % spricht für eine ventilatorische '+
+      'Begrenzung. Bei Gesunden limitiert nicht die Lunge, sondern Herz und Muskulatur — eine '+
+      'aufgebrauchte Reserve ist deshalb ein Hinweis, dem man nachgehen sollte.'
+  },
+
+  // Wassermann 2
+  w2:{
+    zeigt:'Der O₂-Puls ist die Sauerstoffaufnahme pro Herzschlag, also VO₂ geteilt durch die '+
+      'Herzfrequenz. Er ist ein indirektes Maß für das Schlagvolumen des Herzens. Rechts die '+
+      'Herzfrequenz selbst.',
+    achten:'Der O₂-Puls sollte über die gesamte Belastung ansteigen, die Herzfrequenz annähernd linear. '+
+      'Flacht der O₂-Puls früh ab, während die Herzfrequenz steil weiterläuft, kann das Schlagvolumen '+
+      'nicht mehr gesteigert werden — der Körper hält die Leistung dann nur noch über die Frequenz.',
+    typisch:'Am Belastungsende über 80 % des Sollwerts, bei einem 70-kg-Mann grob 15 bis 20 ml je Schlag. '+
+      'Betablocker senken die Herzfrequenz und heben den O₂-Puls, ohne dass das Herz besser arbeitet.'
+  },
+
+  // Wassermann 3
+  w3:{
+    zeigt:'Sauerstoffaufnahme und Kohlendioxidabgabe in absoluten Litern pro Minute, darunter die '+
+      'Belastungstreppe. Das ist die Rohfassung dessen, woraus alle anderen Größen gerechnet werden.',
+    achten:'VO₂ folgt der Leistung mit etwa einer halben Minute Verzögerung — das ist die mittlere '+
+      'Antwortzeit MRT, die im Reiter Schwellen eingestellt wird. VCO₂ liegt in Ruhe unter VO₂, '+
+      'nähert sich unter Belastung an und läuft ab VT1 steiler, weil Bikarbonat die Milchsäure '+
+      'abpuffert und dabei zusätzliches CO₂ freisetzt. Eine Stufe ohne Anstieg in beiden Kurven war '+
+      'physiologisch keine Steigerung.',
+    typisch:'Etwa 10 ml Sauerstoffaufnahme je Minute und Watt. Deutlich weniger spricht für eine '+
+      'Transportstörung, deutlich mehr meist für eine zu niedrig angegebene Leistung des Ergometers.'
+  },
+
+  // Wassermann 4
+  w4:{
+    zeigt:'Jeder Punkt ist eine Messzeile: wie viel Luft bewegt wurde gegen wie viel CO₂ dabei '+
+      'abgegeben wurde. Entscheidend ist nicht die Lage der Punkte, sondern die Steigung der Wolke — '+
+      'das VE/VCO₂-Verhältnis.',
+    achten:'Die Steigung beschreibt die Effizienz der Atmung: wie viele Liter Atemluft nötig sind, um '+
+      'ein Liter CO₂ loszuwerden. Sie ist weitgehend unabhängig von der erbrachten Leistung und '+
+      'deshalb auch bei abgebrochenen oder submaximalen Tests verwertbar — das macht diese Grafik '+
+      'zu einer der aussagekräftigsten der ganzen Tafel. Eine steile Steigung bedeutet, dass ein '+
+      'großer Teil der Atemarbeit in den Totraum geht oder die Lungendurchblutung ungleich verteilt ist. '+
+      'Der Achsenabschnitt der Geraden ist die zweite Information dieser Grafik: Er steht für die '+
+      'Ventilation, die gar nichts austauscht. Liegt er hoch, fällt das EQ-CO₂ in Wassermann 6 deutlich '+
+      'größer aus als diese Steigung — die Lücke zwischen beiden ist das eigentlich Interessante.',
+    typisch:'Steigung unter 30 ist normal, 30 bis 34 grenzwertig. Werte über 34 gelten als auffällig '+
+      'und sind bei Herzinsuffizienz prognostisch bedeutsam. Achsenabschnitt wenige Liter pro Minute.'
+  },
+
+  // Wassermann 5
+  w5:{
+    zeigt:'Das Kernbild der Schwellenbestimmung: die CO₂-Abgabe aufgetragen über der Sauerstoffaufnahme, '+
+      'dazu die Herzfrequenz. Im Reiter Schwellen gibt es dieselbe Grafik mit zwei verstellbaren '+
+      'Ausgleichsgeraden, deren Schnittpunkt VT1 markiert.',
+    achten:'Bis zur ersten ventilatorischen Schwelle steigt VCO₂ etwas flacher als VO₂, die Steigung '+
+      'liegt knapp unter 1. Danach knickt die Kurve nach oben ab — das ist VT1. Die Methode ist '+
+      'robuster als die Atemäquivalente, weil sie nicht von der Ventilation abhängt und damit auch '+
+      'dann funktioniert, wenn jemand unregelmäßig atmet. Die Herzfrequenz sollte über den ganzen '+
+      'Bereich linear verlaufen.',
+    typisch:'VT1 bei 50 bis 65 % der VO₂max, bei Trainierten höher. Steigung vor dem Knick 0,85 bis 0,95, '+
+      'danach deutlich über 1.'
+  },
+
+  // Wassermann 6
+  w6:{
+    zeigt:'Die Atemäquivalente: wie viele Liter Atemluft je Liter aufgenommenem Sauerstoff '+
+      'beziehungsweise je Liter abgegebenem CO₂ bewegt werden. Beide fallen zu Beginn ab, '+
+      'erreichen ein Minimum und steigen danach wieder.',
+    achten:'Die beiden Minima liegen nicht gleichzeitig, und genau darauf beruht die Schwellenbestimmung: '+
+      'Steigt EQ-O₂ wieder an, während EQ-CO₂ noch flach bleibt, ist VT1 erreicht. Steigt danach auch '+
+      'EQ-CO₂, ist VT2 erreicht. Bewertet wird immer das Minimum unter Belastung, nicht der Maximalwert '+
+      'in der Erholung — dort steigen beide zwangsläufig an.',
+    typisch:'Minimum von EQ-O₂ bei 22 bis 28, von EQ-CO₂ bei 25 bis 32. Ein EQ-CO₂-Minimum über 34 '+
+      'spricht für ineffiziente Atmung. Es ist nicht dasselbe wie die Steigung in Wassermann 4: Das '+
+      'Äquivalent ist ein Verhältnis zu einem Zeitpunkt und enthält den Totraumanteil mit, die Steigung '+
+      'ist davon frei. Das Äquivalent liegt deshalb immer etwas höher und nähert sich der Steigung mit '+
+      'zunehmender Belastung von oben an. Dafür zeigt nur diese Grafik den zeitlichen Verlauf und damit '+
+      'die Schwellen.'
+  },
+
+  // Wassermann 7
+  w7:{
+    zeigt:'Zeigt, auf welchem Weg die Ventilation gesteigert wird: über tiefere Atemzüge oder über eine '+
+      'höhere Frequenz. Die Geraden durch den Ursprung sind Linien gleicher Atemfrequenz, weil das '+
+      'Atemzugvolumen gleich VEmin geteilt durch die Frequenz ist. Die Waagerechte markiert die größte '+
+      'gemessene exspiratorische Vitalkapazität.',
+    achten:'Normal wandern die Punkte zunächst steil nach oben — das Atemzugvolumen wächst — und knicken '+
+      'dann nach rechts ab, wenn nur noch die Frequenz zunimmt. Flacht VT früh auf niedrigem Niveau ab, '+
+      'während VEmin weiter steigt, passt das zu einer eingeschränkten Atemzugtiefe. Bleibt VT groß und '+
+      'steigt die Frequenz erst spät, eher zu einer Begrenzung des Flusses. Rechts unten, bei hoher '+
+      'Frequenz und kleinem Volumen, wächst der Totraumanteil und die Atemarbeit wird ineffizient.',
+    typisch:'Das Abflachen setzt bei 50 bis 60 % der Vitalkapazität ein. Atemfrequenz am Belastungsende '+
+      '35 bis 50 pro Minute; über 60 ist ungewöhnlich und oft ein Hinweis auf eine fehlerhafte '+
+      'Atemzugerkennung statt auf Physiologie.'
+  },
+
+  // Wassermann 8
+  w8:{
+    zeigt:'Der respiratorische Quotient, also VCO₂ geteilt durch VO₂, und daneben noch einmal die '+
+      'Atemreserve. In Ruhe spiegelt der RER die Substratwahl des Stoffwechsels, unter Belastung '+
+      'zunehmend die Pufferung der Milchsäure.',
+    achten:'Der RER ist das wichtigste Kriterium dafür, ob tatsächlich ausbelastet wurde — ohne ihn lässt '+
+      'sich ein VO₂peak nicht als VO₂max bezeichnen. In Ruhe bedeutet ein niedriger Wert überwiegend '+
+      'Fettverbrennung, ein hoher überwiegend Kohlenhydrate. Ein Ruhewert von genau 0,70 liegt am '+
+      'physiologischen Boden und ist eher ein Hinweis auf ein zu niedrig gemessenes VCO₂.',
+    typisch:'In Ruhe 0,75 bis 0,85, an VT1 um 0,95, am Belastungsende über 1,10. Unter 1,05 am Ende '+
+      'spricht gegen eine Ausbelastung.'
+  },
+
+  // Wassermann 9
+  w9:{
+    zeigt:'Die Gaskonzentrationen in der Ausatemluft, aus denen alles andere berechnet wird. Wichtig: '+
+      'Dieses Gerät misst rein exspiratorisch und mittelt über den ganzen Atemzug. Das sind also '+
+      'gemischt-exspiratorische Werte einschließlich Totraum, nicht die endexspiratorischen Werte '+
+      'PETO₂ und PETCO₂ aus der Lehrbuchtafel.',
+    achten:'Mit zunehmender Ausschöpfung fällt O₂ und steigt CO₂. Oberhalb VT2 kehrt sich beides um, '+
+      'weil die Hyperventilation mehr Frischluft durchschleust als der Stoffwechsel verbraucht. '+
+      'Sprünge in beiden Kurven zugleich sind meist Messartefakte; eine einseitige Drift über eine '+
+      'lange Ruhephase kann auf das Silikagel vor den Sensoren zurückgehen.',
+    typisch:'In Ruhe O₂ 16 bis 17 %, CO₂ 2,5 bis 3,5 %. Die Literaturwerte für endexspiratorisches O₂ '+
+      'und CO₂ liegen deutlich daneben und dürfen hier nicht angelegt werden.'
+  },
+};
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_TX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
@@ -1275,17 +1433,7 @@ function renderCharts(){
   // Übersicht bleibt über voller Breite
   host.appendChild(chart(Object.assign({markers:M, onPick:pick}, {
     title:'Übersicht Spiroergometrie', mode:'time', xLabel:'Zeit', lLabel:'ml/kg/min · l/min', rLabel:'HF (1/min)',
-    help:{
-      zeigt:'Die vier Leitgrößen des Tests über der Zeit: die auf das Körpergewicht bezogene '+
-        'Sauerstoffaufnahme und Kohlendioxidabgabe, die Atemminutenventilation und rechts die Herzfrequenz. '+
-        'Die senkrechten Marken zeigen die beiden ventilatorischen Schwellen VT1 und VT2.',
-      achten:'Alle vier Kurven sollten mit der Belastung gleichmäßig ansteigen und am Ende abflachen oder '+
-        'ein Plateau bilden. VCO₂ läuft ab VT1 steiler als VO₂, weil der Puffer zusätzliches CO₂ freisetzt. '+
-        'Ein Knick nach unten in VO₂ oder Herzfrequenz bei weiter steigender Belastung ist auffällig; '+
-        'ein Zacken in einer einzelnen Kurve ist meist ein Messartefakt und keine Physiologie.',
-      typisch:'VO₂max untrainiert 30 bis 40, gut trainiert über 50 ml/kg/min. Maximale Herzfrequenz grob '+
-        '220 minus Lebensalter, mit großer Streuung. VT1 bei 50 bis 65 %, VT2 bei 75 bis 90 % der VO₂max.'
-    },
+    help:HILFE.uebersicht,
     series:[
       series('VO₂ rel', c(1), T, s=>s.d.vo2rel),
       series('VCO₂ rel', cCO2(), T, s=>s.d.vco2rel),
@@ -1313,43 +1461,15 @@ function renderCharts(){
        series('Laktat', c(2), T, s=>s.lac, {axis:'r', type:'dot', r:4, sm:false}),
        series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r2'})
      ],
-     help:{
-       zeigt:'Die Atemminutenventilation über der Zeit, dazu die Belastung, eingetragene Laktatwerte und '+
-         'ganz rechts die Atemreserve. Die Atemreserve ist der Anteil der maximal möglichen Ventilation, '+
-         'der am Ende noch ungenutzt bleibt; sie wird aus dem FEV1 berechnet.',
-       achten:'Die Ventilation steigt zunächst proportional zur Belastung und ab der anaeroben Schwelle '+
-         'überproportional. Berührt die Atemreservekurve die Nulllinie, ist die Reserve ausgeschöpft.',
-       typisch:'Atemreserve am Belastungsende 20 bis 40 %. Unter 15 % spricht für eine ventilatorische '+
-         'Begrenzung. Bei Gesunden limitiert nicht die Lunge, sondern Herz und Muskulatur — eine '+
-         'aufgebrauchte Reserve ist deshalb ein Hinweis, dem man nachgehen sollte.'
-     },
+     help:HILFE.w1,
      note:'Die rechte Außenachse zeigt die Atemreserve fest von 0 bis 100 %. Berührt die Kurve die Nulllinie, ist die Reserve ausgeschöpft. Negative Werte erweitern die Achse nach unten, damit nichts abgeschnitten wird.'},
 
     {title:'Wassermann 2: O₂-Puls und HF über Zeit', mode:'time', xLabel:'Zeit', lLabel:'O₂-Puls (ml/HF)', rLabel:'HF (1/min)',
-     help:{
-       zeigt:'Der O₂-Puls ist die Sauerstoffaufnahme pro Herzschlag, also VO₂ geteilt durch die '+
-         'Herzfrequenz. Er ist ein indirektes Maß für das Schlagvolumen des Herzens. Rechts die '+
-         'Herzfrequenz selbst.',
-       achten:'Der O₂-Puls sollte über die gesamte Belastung ansteigen, die Herzfrequenz annähernd linear. '+
-         'Flacht der O₂-Puls früh ab, während die Herzfrequenz steil weiterläuft, kann das Schlagvolumen '+
-         'nicht mehr gesteigert werden — der Körper hält die Leistung dann nur noch über die Frequenz.',
-       typisch:'Am Belastungsende über 80 % des Sollwerts, bei einem 70-kg-Mann grob 15 bis 20 ml je Schlag. '+
-         'Betablocker senken die Herzfrequenz und heben den O₂-Puls, ohne dass das Herz besser arbeitet.'
-     },
+     help:HILFE.w2,
      series:[ series('O₂-Puls', c(1), T, s=>s.d.o2p), series('HF', cHF(), T, s=>s.bpm, {axis:'r'}) ]},
 
     {title:'Wassermann 3: VO₂ und VCO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'L/min', rLabel:'Leistung (W)',
-     help:{
-       zeigt:'Sauerstoffaufnahme und Kohlendioxidabgabe in absoluten Litern pro Minute, darunter die '+
-         'Belastungstreppe. Das ist die Rohfassung dessen, woraus alle anderen Größen gerechnet werden.',
-       achten:'VO₂ folgt der Leistung mit etwa einer halben Minute Verzögerung — das ist die mittlere '+
-         'Antwortzeit MRT, die im Reiter Schwellen eingestellt wird. VCO₂ liegt in Ruhe unter VO₂, '+
-         'nähert sich unter Belastung an und läuft ab VT1 steiler, weil Bikarbonat die Milchsäure '+
-         'abpuffert und dabei zusätzliches CO₂ freisetzt. Eine Stufe ohne Anstieg in beiden Kurven war '+
-         'physiologisch keine Steigerung.',
-       typisch:'Etwa 10 ml Sauerstoffaufnahme je Minute und Watt. Deutlich weniger spricht für eine '+
-         'Transportstörung, deutlich mehr meist für eine zu niedrig angegebene Leistung des Ergometers.'
-     },
+     help:HILFE.w3,
      series:[
        series('VO₂', c(1), T, s=>s.d.vo2abs),
        series('VCO₂', cCO2(), T, s=>s.d.vco2abs),
@@ -1357,100 +1477,34 @@ function renderCharts(){
      ]},
 
     {title:'Wassermann 4: VEmin über VCO₂', mode:'num', xLabel:'VCO₂ (L/min)', lLabel:'VEmin (l/min)', markers:[],
-     help:{
-       zeigt:'Jeder Punkt ist eine Messzeile: wie viel Luft bewegt wurde gegen wie viel CO₂ dabei '+
-         'abgegeben wurde. Entscheidend ist nicht die Lage der Punkte, sondern die Steigung der Wolke — '+
-         'das VE/VCO₂-Verhältnis.',
-       achten:'Die Steigung beschreibt die Effizienz der Atmung: wie viele Liter Atemluft nötig sind, um '+
-         'ein Liter CO₂ loszuwerden. Sie ist weitgehend unabhängig von der erbrachten Leistung und '+
-         'deshalb auch bei abgebrochenen oder submaximalen Tests verwertbar — das macht diese Grafik '+
-         'zu einer der aussagekräftigsten der ganzen Tafel. Eine steile Steigung bedeutet, dass ein '+
-         'großer Teil der Atemarbeit in den Totraum geht oder die Lungendurchblutung ungleich verteilt ist.',
-       typisch:'Steigung unter 30 ist normal, 30 bis 34 grenzwertig. Werte über 34 gelten als auffällig '+
-         'und sind bei Herzinsuffizienz prognostisch bedeutsam.'
-     },
+     help:HILFE.w4,
      series:[ series('VEmin', c(1), s=>s.d.vco2abs, s=>s.ve, {type:'dot', r:2.6}) ]},
 
     {title:'Wassermann 5: VCO₂ und HF über VO₂ (V-Slope)', mode:'num', xLabel:'VO₂ (L/min)', lLabel:'VCO₂ (L/min)', rLabel:'HF (1/min)', markers:[],
-     help:{
-       zeigt:'Das Kernbild der Schwellenbestimmung: die CO₂-Abgabe aufgetragen über der Sauerstoffaufnahme, '+
-         'dazu die Herzfrequenz. Im Reiter Schwellen gibt es dieselbe Grafik mit zwei verstellbaren '+
-         'Ausgleichsgeraden, deren Schnittpunkt VT1 markiert.',
-       achten:'Bis zur ersten ventilatorischen Schwelle steigt VCO₂ etwas flacher als VO₂, die Steigung '+
-         'liegt knapp unter 1. Danach knickt die Kurve nach oben ab — das ist VT1. Die Methode ist '+
-         'robuster als die Atemäquivalente, weil sie nicht von der Ventilation abhängt und damit auch '+
-         'dann funktioniert, wenn jemand unregelmäßig atmet. Die Herzfrequenz sollte über den ganzen '+
-         'Bereich linear verlaufen.',
-       typisch:'VT1 bei 50 bis 65 % der VO₂max, bei Trainierten höher. Steigung vor dem Knick 0,85 bis 0,95, '+
-         'danach deutlich über 1.'
-     },
+     help:HILFE.w5,
      series:[
        series('VCO₂', cCO2(), s=>s.d.vo2abs, s=>s.d.vco2abs, {type:'dot', r:2.6}),
        series('HF', cHF(), s=>s.d.vo2abs, s=>s.bpm, {axis:'r', type:'dot', r:2.2})
      ]},
 
     {title:'Wassermann 6: EQ-O₂ und EQ-CO₂ über Zeit', mode:'time', xLabel:'Zeit', lLabel:'Atemäquivalent',
-     help:{
-       zeigt:'Die Atemäquivalente: wie viele Liter Atemluft je Liter aufgenommenem Sauerstoff '+
-         'beziehungsweise je Liter abgegebenem CO₂ bewegt werden. Beide fallen zu Beginn ab, '+
-         'erreichen ein Minimum und steigen danach wieder.',
-       achten:'Die beiden Minima liegen nicht gleichzeitig, und genau darauf beruht die Schwellenbestimmung: '+
-         'Steigt EQ-O₂ wieder an, während EQ-CO₂ noch flach bleibt, ist VT1 erreicht. Steigt danach auch '+
-         'EQ-CO₂, ist VT2 erreicht. Bewertet wird immer das Minimum unter Belastung, nicht der Maximalwert '+
-         'in der Erholung — dort steigen beide zwangsläufig an.',
-       typisch:'Minimum von EQ-O₂ bei 22 bis 28, von EQ-CO₂ bei 25 bis 32. Ein EQ-CO₂-Minimum über 34 '+
-         'spricht für ineffiziente Atmung und passt zu einer steilen VE/VCO₂-Steigung in Wassermann 4.'
-     },
+     help:HILFE.w6,
      series:[ series('EQ-O₂', c(1), T, s=>s.d.eqo2), series('EQ-CO₂', cCO2(), T, s=>s.d.eqco2) ]},
 
     {title:'Wassermann 7: Atemzugvolumen über VEmin', mode:'num', xLabel:'VEmin (l/min)', lLabel:'VT (L)', markers:[],
      guides: iso,
-     help:{
-       zeigt:'Zeigt, auf welchem Weg die Ventilation gesteigert wird: über tiefere Atemzüge oder über eine '+
-         'höhere Frequenz. Die Geraden durch den Ursprung sind Linien gleicher Atemfrequenz, weil das '+
-         'Atemzugvolumen gleich VEmin geteilt durch die Frequenz ist. Die Waagerechte markiert die größte '+
-         'gemessene exspiratorische Vitalkapazität.',
-       achten:'Normal wandern die Punkte zunächst steil nach oben — das Atemzugvolumen wächst — und knicken '+
-         'dann nach rechts ab, wenn nur noch die Frequenz zunimmt. Flacht VT früh auf niedrigem Niveau ab, '+
-         'während VEmin weiter steigt, passt das zu einer eingeschränkten Atemzugtiefe. Bleibt VT groß und '+
-         'steigt die Frequenz erst spät, eher zu einer Begrenzung des Flusses. Rechts unten, bei hoher '+
-         'Frequenz und kleinem Volumen, wächst der Totraumanteil und die Atemarbeit wird ineffizient.',
-       typisch:'Das Abflachen setzt bei 50 bis 60 % der Vitalkapazität ein. Atemfrequenz am Belastungsende '+
-         '35 bis 50 pro Minute; über 60 ist ungewöhnlich und oft ein Hinweis auf eine fehlerhafte '+
-         'Atemzugerkennung statt auf Physiologie.'
-     },
+     help:HILFE.w7,
      series:[ series('VT', c(1), s=>s.ve, s=>s.d.azv, {type:'dot', r:2.6}) ],
      note:'Die Geraden sind Linien gleicher Atemfrequenz, VT = VEmin geteilt durch AF. Die Waagerechte ist die größte gemessene EVC.'},
 
     {title:'Wassermann 8: RER und Atemreserve über Zeit', mode:'time', xLabel:'Zeit', lLabel:'RER',
      rLabel:'Atemreserve (%)', rDomain:[0,100],
-     help:{
-       zeigt:'Der respiratorische Quotient, also VCO₂ geteilt durch VO₂, und daneben noch einmal die '+
-         'Atemreserve. In Ruhe spiegelt der RER die Substratwahl des Stoffwechsels, unter Belastung '+
-         'zunehmend die Pufferung der Milchsäure.',
-       achten:'Der RER ist das wichtigste Kriterium dafür, ob tatsächlich ausbelastet wurde — ohne ihn lässt '+
-         'sich ein VO₂peak nicht als VO₂max bezeichnen. In Ruhe bedeutet ein niedriger Wert überwiegend '+
-         'Fettverbrennung, ein hoher überwiegend Kohlenhydrate. Ein Ruhewert von genau 0,70 liegt am '+
-         'physiologischen Boden und ist eher ein Hinweis auf ein zu niedrig gemessenes VCO₂.',
-       typisch:'In Ruhe 0,75 bis 0,85, an VT1 um 0,95, am Belastungsende über 1,10. Unter 1,05 am Ende '+
-         'spricht gegen eine Ausbelastung.'
-     },
+     help:HILFE.w8,
      series:[ series('RER', cRER(), T, s=>s.d.rer), series('Atemreserve', c(3), T, s=>s.d.br, {axis:'r'}) ],
      note:'Die Atemreserve ist fest von 0 bis 100 % skaliert, wie in Wassermann 1. Negative Werte erweitern die Achse nach unten.'},
 
     {title:'Wassermann 9: O₂ und CO₂ in der Ausatemluft', mode:'time', xLabel:'Zeit', lLabel:'O₂ (%)', rLabel:'CO₂ (%)',
-     help:{
-       zeigt:'Die Gaskonzentrationen in der Ausatemluft, aus denen alles andere berechnet wird. Wichtig: '+
-         'Dieses Gerät misst rein exspiratorisch und mittelt über den ganzen Atemzug. Das sind also '+
-         'gemischt-exspiratorische Werte einschließlich Totraum, nicht die endexspiratorischen Werte '+
-         'PETO₂ und PETCO₂ aus der Lehrbuchtafel.',
-       achten:'Mit zunehmender Ausschöpfung fällt O₂ und steigt CO₂. Oberhalb VT2 kehrt sich beides um, '+
-         'weil die Hyperventilation mehr Frischluft durchschleust als der Stoffwechsel verbraucht. '+
-         'Sprünge in beiden Kurven zugleich sind meist Messartefakte; eine einseitige Drift über eine '+
-         'lange Ruhephase kann auf das Silikagel vor den Sensoren zurückgehen.',
-       typisch:'In Ruhe O₂ 16 bis 17 %, CO₂ 2,5 bis 3,5 %. Die Literaturwerte für endexspiratorisches O₂ '+
-         'und CO₂ liegen deutlich daneben und dürfen hier nicht angelegt werden.'
-     },
+     help:HILFE.w9,
      series:[ series('O₂', c(1), T, s=>s.o2out), series('CO₂', cCO2(), T, s=>s.co2, {axis:'r'}) ]}
   ];
 
