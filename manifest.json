@@ -1,11 +1,11 @@
 {
   "name": "SpiroVO2max",
-  "version": "V4.8",
+  "version": "5.0",
   "builds": [
     {
       "chipFamily": "ESP32",
       "parts": [
-        { "path": "SpiroVO2max_V4.8.bin", "offset": 0 }
+        { "path": "SpiroVO2max_V5.0.bin", "offset": 0 }
       ]
     }
   ]
