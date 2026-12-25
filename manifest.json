@@ -1,6 +1,6 @@
 {
   "name": "SpiroVO2max",
-  "version": "V5.1",
+  "version": "V5.2",
   "builds": [
     {
       "chipFamily": "ESP32",
