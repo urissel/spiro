@@ -461,6 +461,15 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
     <div id="importLog"></div>
   </div>
 
+  <div class="panel" id="convPanel" hidden>
+    <h2>Umrechnung auf die aktuelle Skala</h2>
+    <p id="convText" class="hint warn"></p>
+    <div class="btnrow">
+      <button class="btn sec" id="btnConv">Umrechnung aufheben</button>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Bis V4.6 rechnete das Gerät die Venturi-Dichte als trockene Luft bei der Temperatur des Gerätesensors und meldete die Volumina nicht als BTPS; bis V4.8 fehlte die Haldane-Transformation. Die Umrechnung holt das zeilenweise aus Druck, Temperatur und den mitgespeicherten Gasfraktionen nach und ist verlustfrei umkehrbar. Die empirische O₂-Korrektur der alten Firmware wird bewusst nicht zurückgerechnet — dafür müsste erst der Cortex-Vergleich die Kennlinie neu bestimmen.</p>
+  </div>
+
   <div class="panel">
     <h2>Messbereich festlegen</h2>
     <p class="muted">Schneidet die Aufwärmphase und den Nachlauf weg und legt fest, welcher Abschnitt als Belastung gilt. Die protokollierten Leistungsdaten bleiben dabei unverändert.</p>
@@ -592,7 +601,7 @@ details summary{cursor:pointer; color:var(--accent); font-weight:600; padding:4p
 /* ======================= Konstanten ======================= */
 // Bei jeder Auslieferung hochzählen. Steht in der Kopfzeile, auf der Info-Seite
 // und im JSON-Export, damit eine Messung ihrer Programmfassung zuzuordnen ist.
-const APP_VERSION = 'V3.6 · 22.12.2026';
+const APP_VERSION = 'V3.7 · 24.12.2026';
 
 /* ======================= Hilfetexte zu den Grafiken =======================
    Diese Texte erscheinen, wenn man in einer Grafik auf das Fragezeichen tippt.
@@ -783,6 +792,7 @@ const S = {
   samples: [],          // Messzeilen
   bad: 0,               // verworfene Zeilen
   sn: null, ver: null,
+  conv: null,            // Umrechnung von Altdaten, siehe legacyFactors()
   phase: 'idle',        // idle | run | hold | recovery | stopped
   watt: 0,
   stageStart: null,     // ms
@@ -937,6 +947,125 @@ function recalcAll(){
   for(const s of S.samples) s.d = derive(s);
 }
 
+/* ============ Altdaten auf die aktuelle Skala ============
+   Vor V4.7 rechnete die Firmware die Venturi-Dichte als trockene Luft bei der
+   Temperatur des Geraetesensors und meldete die Volumina nicht als BTPS. Vor
+   V4.9 fehlte die Haldane-Transformation, VO2 war also VE x dO2. Beides laesst
+   sich zeilenweise nachholen, weil Druck, Temperatur und beide Gasfraktionen
+   in jeder Messzeile mitgespeichert sind.
+
+   Die empirische O2-Korrektur (Ganshorn, V4.1 bis V4.6) wird BEWUSST NICHT
+   zurueckgerechnet. Sie steckt im gespeicherten outO2% und damit auch in der
+   gespeicherten VO2; eine Umkehr wuerde eine Kennlinie voraussetzen, die erst
+   nach dem Cortex-Vergleich neu bestimmt wird.
+
+   Die Faktoren haengen nur an Feldern, welche die Umrechnung selbst nicht
+   anfasst (hPa, Temperatur, outO2%, CO2%, inO2%, inCO2). Sie sind damit
+   jederzeit neu berechenbar und die Umrechnung ist verlustfrei umkehrbar.
+   ======================================================== */
+const TUBE_TEMP_C = 28.4;                                                 // gemessen am 21.12.2026
+const E_TUBE = 611.2*Math.exp(17.62*TUBE_TEMP_C/(243.12+TUBE_TEMP_C));    // Pa
+const E_37   = 611.2*Math.exp(17.62*37/(243.12+37));                      // Pa
+
+function fwNumber(v){                      // 'V4.6 2026/12/18' -> 4.6
+  const m = /V\s*(\d+)\.(\d+)/i.exec(v||'');
+  return m ? parseInt(m[1],10) + parseInt(m[2],10)/10 : null;
+}
+function molFactor(co2perc){               // Dichtekorrektur ueber die Molmasse
+  const c = co2perc||0;
+  return (0.79*28 + c/100*44 + (0.21-c/100)*32) / (0.79*28 + 0.21*32);
+}
+
+// Faktoren einer Messzeile: v fuer Volumina, g fuer die Gaskonversion,
+// h fuer Haldane (wirkt nur auf VO2). null, wenn Druck oder Temperatur fehlen.
+function legacyFactors(s, fw){
+  if(s.hpa==null || s.tempC==null || !(s.hpa>500)) return null;
+  const P = s.hpa*100, f = {v:1, g:1, h:1};
+  if(fw < 4.7){
+    const Rm = 287.058/(1 - 0.378*E_TUBE/P);                       // feuchte Luft in der Duese
+    const fA = Math.sqrt((TUBE_TEMP_C+273.15)*Rm/((s.tempC+273.15)*287.058));
+    const kB = (P-E_TUBE)/(P-E_37)*310.15/(TUBE_TEMP_C+273.15);     // Duese -> BTPS
+    const kS = (P-E_37)/101325*273.15/310.15;                       // BTPS -> STPD
+    const kAlt = P/((35+273.15)*292.9)*molFactor(s.co2)/1.292;      // alt: rhoBTPS/rhoSTPD
+    f.v = fA*kB;
+    f.g = fA*kB*kS/kAlt;
+  }
+  if(fw < 4.9 && s.o2in!=null && s.o2out!=null){
+    const fiO2=s.o2in, feO2=s.o2out, feCO2=s.co2||0, fiCO2=(s.co2in||0)/10000;
+    let h = 1;
+    if(feCO2>0.1 && fiO2>1){
+      h = (100-feO2-feCO2)/(100-fiO2-fiCO2);
+      if(h<0.95 || h>1.10) h = 1;                                   // wie in der Firmware
+    }
+    const dAlt = fiO2-feO2, dNeu = Math.max(0, h*fiO2-feO2);
+    if(dAlt>0.05) f.h = dNeu/dAlt;
+  }
+  return f;
+}
+
+// Rohwerte einer Zeile skalieren; dir = 1 anwenden, -1 aufheben.
+function scaleRow(s, f, dir){
+  const kv = dir>0 ? f.v : 1/f.v;
+  const kg = dir>0 ? f.g : 1/f.g;
+  const ko = dir>0 ? f.g*f.h : 1/(f.g*f.h);
+  const mul=(k,fac)=>{ if(s[k]!=null) s[k] = s[k]*fac; };
+  ['ve','evc','evcmax','evc1s','evc1smax','vres'].forEach(k=>mul(k,kv));
+  ['vo2','vo2kg30','kcal','kcalh'].forEach(k=>mul(k,ko));
+  mul('vco2', kg);
+  if(s.vo2) s.rq = s.vco2/s.vo2;
+}
+
+function legacyParts(fw){
+  const p=[];
+  if(fw<4.7) p.push('Volumen- und Gasskala (V4.7)');
+  if(fw<4.9) p.push('Haldane-Transformation (V4.9)');
+  return p;
+}
+
+function applyLegacy(on){
+  if(!S.conv || S.conv.on===on) return;
+  let n=0, sv=0, so=0;
+  for(const s of S.samples){
+    const f = legacyFactors(s, S.conv.fw);
+    if(!f) continue;
+    scaleRow(s, f, on?1:-1);
+    n++; sv+=f.v; so+=f.g*f.h;
+  }
+  S.conv.on = on; S.conv.n = n;
+  if(n){ S.conv.fv = sv/n; S.conv.fo = so/n; }
+  recalcAll();
+  updConvUI();
+}
+
+// Nach einem Import pruefen, ob umzurechnen ist, und es gleich tun.
+function initLegacy(already){
+  const fw = fwNumber(S.ver);
+  if(fw==null || fw>=4.9 || !S.samples.length){ S.conv=null; updConvUI(); return null; }
+  S.conv = {fw:fw, parts:legacyParts(fw), on:false, n:0};
+  if(already){ S.conv.on = true; S.conv.n = S.samples.length; }   // Datei war schon umgerechnet
+  else applyLegacy(true);
+  updConvUI();
+  return S.conv;
+}
+
+function updConvUI(){
+  const pan=$('convPanel'); if(!pan) return;
+  if(!S.conv){ pan.hidden = true; updDevInfo(); return; }
+  pan.hidden = false;
+  const c=S.conv;
+  const pct=(x)=> (x==null?'?':(x>=1?'+':'') + ((x-1)*100).toFixed(1).replace('.',',') + ' %');
+  $('convText').innerHTML = c.on
+    ? 'Diese Aufzeichnung stammt aus Firmware <b>V'+c.fw.toFixed(1).replace('.',',')+'</b> und ist auf die aktuelle Skala umgerechnet: '
+      + c.parts.join(' und ') + '. Zeilenweise aus Druck, Temperatur und Gasfraktionen, '
+      + c.n + ' Zeilen. Im Mittel Volumina ' + pct(c.fv) + ', VO₂ ' + pct(c.fo)
+      + '. Die empirische O₂-Korrektur der alten Firmware bleibt enthalten.'
+    : 'Diese Aufzeichnung stammt aus Firmware <b>V'+c.fw.toFixed(1).replace('.',',')
+      + '</b> und wird <b>unverändert</b> angezeigt, also in der alten Skala. '
+      + 'Nicht mit Normwerten oder mit Messungen ab V4.9 vergleichbar.';
+  $('btnConv').textContent = c.on ? 'Umrechnung aufheben' : 'Umrechnung anwenden';
+  updDevInfo();
+}
+
 /* ======================= Parser ======================= */
 function parseDataLine(line, sep, decimalComma){
   const parts = line.split(sep).map(x=>x.trim());
@@ -982,6 +1111,7 @@ function attachLive(s){
   // Beim Druck auf Start gibt es die erste Lastzeile noch nicht. Der
   // Belastungsbeginn ist deren Zeit, nicht die der letzten Ruhezeile.
   if(S.pendingLoadFrom){ S.loadFrom = s.t; S.pendingLoadFrom = false; }
+  if(S.conv && S.conv.on){ const f=legacyFactors(s, S.conv.fw); if(f) scaleRow(s, f, 1); }
   s.d = derive(s);
   S.samples.push(s);
   if(S.samples.length % 10 === 0) autosave();
@@ -1062,7 +1192,8 @@ function note(t, warn){
   el.className = 'muted' + (warn ? ' warn' : '');
 }
 function updDevInfo(){
-  $('devInfo').textContent = S.sn ? ('SN ' + S.sn + (S.ver ? ' · ' + S.ver : '')) : 'kein Gerät';
+  const conv = (S.conv && S.conv.on) ? ' · umgerechnet' : '';
+  $('devInfo').textContent = S.sn ? ('SN ' + S.sn + (S.ver ? ' · ' + S.ver : '') + conv) : 'kein Gerät';
 }
 
 /* ======================= Testablauf ======================= */
@@ -2405,6 +2536,7 @@ function exportJson(){
   if(!S.samples.length) return alert('Keine Daten.');
   const out={ version:1, app:APP_VERSION, patient:PAT, sn:S.sn, firmware:S.ver, info:S.info, vt1:S.vt1, vt2:S.vt2,
     loadFrom:S.loadFrom, loadTo:S.loadTo,
+    conv:(S.conv && S.conv.on) ? {fw:S.conv.fw, parts:S.conv.parts, by:APP_VERSION} : null,
     samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
       o.watt=s.watt; o.rrS=s.rrS; o.rrD=s.rrD; o.lac=s.lac; o.note=s.note; o.auto=s.auto; o.phase=s.phase; return o; }) };
   dlFile(baseName()+'.json', JSON.stringify(out,null,1), 'application/json');
@@ -2448,6 +2580,7 @@ function importSession(txt, name){
   S.loadFrom = (o.loadFrom==null) ? null : o.loadFrom;
   S.loadTo = (o.loadTo==null) ? null : o.loadTo;
   S.info = (o.info && typeof o.info==='object') ? Object.assign({}, o.info) : {};
+  const conv = initLegacy(!!o.conv);
   if(o.patient){
     Object.assign(PAT, o.patient);
     PAT.prot = Object.assign({s:100,d:60,u:20,e:180,n:'eigene Werte'}, (o.patient.prot||{}));
@@ -2455,7 +2588,8 @@ function importSession(txt, name){
     fillPatientUI();
   }
   updDevInfo();
-  return {n:S.samples.length, app:o.app||null, datum:(o.patient&&o.patient.datum)||null};
+  return {n:S.samples.length, app:o.app||null, datum:(o.patient&&o.patient.datum)||null,
+          conv:conv, convWasStored:!!o.conv};
 }
 
 $('fileIn').addEventListener('change', async (ev)=>{
@@ -2472,6 +2606,10 @@ $('fileIn').addEventListener('change', async (ev)=>{
     try{
       const r = importSession(await sessions[0].text(), sessions[0].name);
       add(`<b>${sessions[0].name}</b>: Sitzung geladen, ${r.n} Zeilen${r.datum?', Untersuchung vom '+r.datum.split('-').reverse().join('.'):''}${r.app?' · erstellt mit '+r.app:''}`);
+      if(r.conv) add(r.convWasStored
+        ? 'Die Datei war bereits auf die aktuelle Skala umgerechnet (' + r.conv.parts.join(', ') + ').'
+        : 'Firmware V'+r.conv.fw.toFixed(1).replace('.',',')+': auf die aktuelle Skala umgerechnet — '
+          + r.conv.parts.join(' und ') + '. Einzelheiten und Schalter weiter unten.', true);
     }catch(e){
       add('<b>'+sessions[0].name+'</b> konnte nicht gelesen werden: '+(e.message||e), true);
     }
@@ -2482,6 +2620,9 @@ $('fileIn').addEventListener('change', async (ev)=>{
       add(`<b>${f.name}</b>: ${r.ok} Zeilen übernommen${r.bad?`, ${r.bad} verworfen`:''} · Trennzeichen <code>${r.sep}</code>, Dezimal${r.dec?'komma':'punkt'}`, !r.ok);
     }
     S.samples.sort((a,b)=>a.t-b.t);
+    const c = initLegacy(false);
+    if(c) add('Firmware V'+c.fw.toFixed(1).replace('.',',')+': auf die aktuelle Skala umgerechnet — '
+              + c.parts.join(' und ') + '. Einzelheiten und Schalter weiter unten.', true);
   }
   ev.target.value='';
   recalcAll(); autosave(); syncVtUI(); renderAll(); updLive();
@@ -2604,6 +2745,7 @@ const UNDO=[];
 function snapshot(label){
   try{
     UNDO.push({ label, t:Date.now(), vt1:S.vt1, vt2:S.vt2, loadFrom:S.loadFrom, loadTo:S.loadTo,
+      convOn:(S.conv ? S.conv.on : null),
       samples: S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
         o.watt=s.watt;o.rrS=s.rrS;o.rrD=s.rrD;o.lac=s.lac;o.note=s.note;o.auto=s.auto;o.phase=s.phase; return o; }) });
     while(UNDO.length>8) UNDO.shift();
@@ -2614,6 +2756,7 @@ function undo(){
   const u=UNDO.pop();
   if(!u) return;
   S.samples=u.samples; S.vt1=u.vt1; S.vt2=u.vt2; S.loadFrom=u.loadFrom; S.loadTo=u.loadTo;
+  if(S.conv && u.convOn!=null){ S.conv.on = u.convOn; updConvUI(); }
   recalcAll(); syncVtUI(); autosave(); renderAll(); updLive();
   $('reconInfo').textContent = `Rückgängig gemacht: ${u.label}. Jetzt wieder ${S.samples.length} Zeilen.`;
   updUndo();
@@ -2630,6 +2773,7 @@ function updUndo(){
 function autosave(){
   try{
     const o={ t:Date.now(), sn:S.sn, ver:S.ver, vt1:S.vt1, vt2:S.vt2,
+      conv:(S.conv && S.conv.on) ? {fw:S.conv.fw, parts:S.conv.parts} : null,
       loadFrom:S.loadFrom, loadTo:S.loadTo,
       samples:S.samples.map(s=>{ const o={}; COLS.forEach(c=>o[c[0]]=s[c[0]]);
         o.watt=s.watt;o.rrS=s.rrS;o.rrD=s.rrD;o.lac=s.lac;o.note=s.note;o.auto=s.auto;o.phase=s.phase; return o; }) };
@@ -2642,6 +2786,7 @@ function restore(){
   if(S.samples.length) snapshot('Sitzung wiederherstellen');
   S.samples=o.samples; S.sn=o.sn; S.ver=o.ver; S.vt1=o.vt1; S.vt2=o.vt2;
   S.loadFrom=o.loadFrom; S.loadTo=o.loadTo;
+  initLegacy(!!o.conv);
   recalcAll(); updDevInfo(); syncVtUI(); renderAll(); updLive();
 }
 
@@ -2970,6 +3115,12 @@ $('btnExpSD').addEventListener('click', exportSD);
 $('btnExpFull').addEventListener('click', exportFull);
 $('btnExpJson').addEventListener('click', exportJson);
 $('btnRestore').addEventListener('click', restore);
+$('btnConv').addEventListener('click', ()=>{
+  if(!S.conv) return;
+  snapshot(S.conv.on ? 'Umrechnung aufheben' : 'Umrechnung anwenden');
+  applyLegacy(!S.conv.on);
+  renderAll(); updLive();
+});
 $('btnUndo').addEventListener('click', undo);
 $('btnRecon').addEventListener('click', applyRange);
 $('btnRangeAuto').addEventListener('click', ()=>fillRangeFields(false));
