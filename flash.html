@@ -6,17 +6,12 @@
   https://urissel.github.io/spiro/flash.html
 
   Dateien, die daneben liegen müssen:
-    manifest.json               verweist auf die Datei unten
-    SpiroVO2max_VX.X.bin        zusammengeführte Firmware, siehe merge.bat, X.X = Version
+    manifest.json               nennt Version und Dateinamen
+    SpiroVO2max_V5.1.bin        zusammengeführte Firmware, siehe merge.bat
 
-  Bei einer neuen Firmwareversion ändern sich drei Stellen: der Dateiname der
-  .bin, "path" und "version" im manifest, und die Version in der Überschrift
-  weiter unten. Sonst nichts.
-
-  Seit V4.8 liegt die Seriennummer im EEPROM und nicht mehr im Code. Es gibt
-  deshalb nur noch eine Binärdatei für alle Geräte. Die alten Dateien
-  manifest-SN01/02/03.json und die drei SpiroVO2max_SN0x_*.bin können aus dem
-  Repository verschwinden.
+  Bei einer neuen Firmwareversion ändert sich nur noch das manifest: "version"
+  und "path". Diese Seite liest beides daraus und zeigt es oben an, hier ist
+  also nichts mehr nachzuziehen.
 -->
 <html lang="de">
 <head>
@@ -66,13 +61,15 @@ a{color:var(--c1)}
 <main>
 
 <h1>SpiroVO2max — Firmware laden</h1>
-<p class="sub">Version V4.8 · lädt direkt aus dem Browser, ohne PlatformIO</p>
+<p class="sub"><span id="ver">Version — wird gelesen …</span> · lädt direkt aus dem Browser, ohne PlatformIO</p>
 
 <ol>
   <li>Gerät mit dem USB-Kabel am Rechner anschließen.</li>
   <li>Unten auf <strong>Firmware laden</strong> drücken.</li>
-  <li>Im Auswahlfenster den seriellen Anschluss wählen (meist <code>CP2102</code>,
-      <code>CH340</code> oder <code>Silicon Labs</code>).</li>
+  <li>Im Auswahlfenster den seriellen Anschluss wählen. Je nach Treiber heißt er
+      <code>USB Single Serial</code>, <code>CP2102</code>, <code>CH9102</code>,
+      <code>CH340</code> oder <code>Silicon Labs</code>, dahinter die
+      <code>COM</code>-Nummer.</li>
   <li>„Install“ wählen und warten. Das Gerät startet danach von selbst neu.</li>
 </ol>
 
@@ -80,7 +77,7 @@ a{color:var(--c1)}
 
 <div class="card">
   <h3>SpiroVO2max</h3>
-  <p class="meta">eine Datei für alle Geräte — die Seriennummer liegt seit V4.8 im Gerät</p>
+  <p class="meta" id="file">&nbsp;</p>
   <esp-web-install-button manifest="manifest.json">
     <button class="go" slot="activate">Firmware laden</button>
     <span slot="unsupported" class="hint">Dieser Browser kann es nicht — siehe unten.</span>
@@ -114,7 +111,7 @@ also nicht, dort läuft nur die Auswertungs-App.</p>
 <ul>
   <li>Ein Ladekabel ohne Datenadern sieht aus wie ein gutes Kabel. Ein anderes probieren.</li>
   <li>Unter Windows fehlt eventuell der USB-Treiber des Chips
-      (CP210x von Silicon Labs oder CH340).</li>
+      (CP210x von Silicon Labs, CH9102 oder CH340).</li>
   <li>Ist die Auswertungs-App im selben Browser noch mit dem Gerät verbunden,
       zuerst dort trennen.</li>
   <li>Hilft nichts: beim Drücken des Knopfes die BOOT-Taste am Gerät gedrückt halten.</li>
@@ -126,5 +123,27 @@ also nicht, dort läuft nur die Auswertungs-App.</p>
 </footer>
 
 </main>
+
+<script>
+// Version und Dateiname kommen aus manifest.json, damit bei einer neuen
+// Firmware nur dort etwas geändert werden muss. Über file:// schlägt das
+// Lesen fehl (der Browser lässt es nicht zu); dann bleibt ein Hinweis stehen.
+(function(){
+  var v = document.getElementById('ver'), f = document.getElementById('file');
+  fetch('manifest.json', {cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+    .then(function(m){
+      var path = (m.builds && m.builds[0] && m.builds[0].parts && m.builds[0].parts[0])
+                 ? m.builds[0].parts[0].path : null;
+      v.textContent = m.version ? ('Version ' + m.version) : 'Version unbekannt';
+      f.textContent = path ? path : '\u00a0';
+    })
+    .catch(function(){
+      v.textContent = 'Version siehe manifest.json';
+      f.textContent = '\u00a0';
+    });
+})();
+</script>
+
 </body>
 </html>

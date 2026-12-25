@@ -6,7 +6,7 @@ rem  Aufruf im PROJEKTORDNER SpiroCO2_V4, nachdem gebaut wurde:
 rem
 rem      .\merge.bat
 rem
-rem  Ergebnis: SpiroVO2max_V4.8.bin im Projektordner. Diese eine Datei kommt ins
+rem  Ergebnis: SpiroVO2max_V5.1.bin im Projektordner. Diese eine Datei kommt ins
 rem  Repository neben flash.html und wird dort vom manifest genannt.
 rem
 rem  Seit V4.8 liegt die Seriennummer im EEPROM und nicht mehr im Code. Es gibt
@@ -22,7 +22,7 @@ rem ===========================================================================
 
 setlocal
 
-set VER=V4.8
+set VER=V5.1
 set PIOENV=ttgo-lora32-v1
 
 rem --- Flash-Parameter -------------------------------------------------------
