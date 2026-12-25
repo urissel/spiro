@@ -6,7 +6,7 @@ rem  Aufruf im PROJEKTORDNER SpiroCO2_V4, nachdem gebaut wurde:
 rem
 rem      .\merge.bat
 rem
-rem  Ergebnis: SpiroVO2max_V5.1.bin im Projektordner. Diese eine Datei kommt ins
+rem  Ergebnis: SpiroVO2max_V5.2.bin im Projektordner. Diese eine Datei kommt ins
 rem  Repository neben flash.html und wird dort vom manifest genannt.
 rem
 rem  Seit V4.8 liegt die Seriennummer im EEPROM und nicht mehr im Code. Es gibt
@@ -15,14 +15,17 @@ rem  entfaellt hier. Nach dem ersten Laden wird die Nummer einmal am Geraet
 rem  gesetzt: Settings > Serial Number. Danach ist sie gesperrt und ueberlebt
 rem  jedes weitere Update.
 rem
-rem  Bei einer neuen Version nur VER unten aendern.
+rem  Bei einer neuen Version nur VER unten aendern. Das Skript schreibt danach
+rem  manifest.json selbst, mit demselben VER - Manifest und .bin koennen also
+rem  nicht mehr auseinanderlaufen. Vorher prueft es, ob VER auch in main.cpp
+rem  steht, und warnt, falls nicht.
 rem
 rem  esptool wird gebraucht. Einmalig installieren mit:  pip install esptool
 rem ===========================================================================
 
 setlocal
 
-set VER=V5.1
+set VER=V5.2
 set PIOENV=ttgo-lora32-v1
 
 rem --- Flash-Parameter -------------------------------------------------------
@@ -33,6 +36,20 @@ rem  eintragen, falls sie abweichen.
 set FMODE=dio
 set FFREQ=40m
 set FSIZE=4MB
+
+rem --- Gegenprobe: steht dieselbe Version auch in main.cpp? -------------------
+rem  Nur ein Hinweis, kein Abbruch: findstr sucht die Zeile woertlich, und ein
+rem  abweichendes Leerzeichen soll den Build nicht aufhalten.
+set SRC=src\main.cpp
+if exist "%SRC%" (
+  findstr /c:"const String Version = \"%VER% " "%SRC%" >nul
+  if errorlevel 1 (
+    echo.
+    echo WARNUNG: In %SRC% steht nicht die Version %VER%.
+    echo          Entweder VER hier oben anpassen oder die Firmware pruefen.
+    echo.
+  )
+)
 
 rem ---------------------------------------------------------------------------
 set BUILD=.pio\build\%PIOENV%
@@ -71,8 +88,23 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem --- manifest.json aus demselben VER schreiben ------------------------------
+> manifest.json echo {
+>> manifest.json echo   "name": "SpiroVO2max",
+>> manifest.json echo   "version": "%VER%",
+>> manifest.json echo   "builds": [
+>> manifest.json echo     {
+>> manifest.json echo       "chipFamily": "ESP32",
+>> manifest.json echo       "parts": [
+>> manifest.json echo         { "path": "%OUT%", "offset": 0 }
+>> manifest.json echo       ]
+>> manifest.json echo     }
+>> manifest.json echo   ]
+>> manifest.json echo }
+
 echo.
 echo Fertig: %OUT%
-echo Diese Datei ins Repository legen, neben flash.html und manifest.json.
+echo Dazu geschrieben: manifest.json mit Version %VER%
+echo Beide Dateien ins Repository legen, neben flash.html.
 echo Direkt laden ginge auch:  esptool --chip esp32 --port COM5 write_flash 0x0 %OUT%
 endlocal
