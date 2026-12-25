@@ -5,7 +5,7 @@
     {
       "chipFamily": "ESP32",
       "parts": [
-        { "path": "SpiroVO2max_V5.1.bin", "offset": 0 }
+        { "path": "SpiroVO2max_V5.2.bin", "offset": 0 }
       ]
     }
   ]
